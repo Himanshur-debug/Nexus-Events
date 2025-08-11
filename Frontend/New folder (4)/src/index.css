@@ -1,0 +1,17 @@
+/* --- File: src/index.css --- */
+
+/* These three lines inject Tailwind's styles. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* THE FIX, PART 2:
+  This CSS rule is a fallback that does the same thing as the HTML classes.
+  It ensures that the root elements of your page take up the full height of the viewport,
+  which allows Tailwind's min-h-screen and flex-grow utilities to work correctly.
+*/
+html,
+body,
+#root {
+  height: 100%;
+}
