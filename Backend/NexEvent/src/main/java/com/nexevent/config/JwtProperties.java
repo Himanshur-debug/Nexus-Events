@@ -12,4 +12,5 @@ import org.springframework.stereotype.Component;
 public class JwtProperties {
 
     private String secretKey;
+    private long expirationMs = 86_400_000L;
 }

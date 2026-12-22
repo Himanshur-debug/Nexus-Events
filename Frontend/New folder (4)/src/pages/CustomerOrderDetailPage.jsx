@@ -1,21 +1,32 @@
-// --- File: src/pages/CustomerOrderDetailPage.jsx (NEW FILE) ---
-
-import React from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { fetchMyOrderDetails } from "../lib/api";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { fetchMyOrderDetails, createPaymentIntent } from "../lib/api";
+import { useToast } from "../components/ui/ToastProvider";
+import StatusBadge from "../components/ui/StatusBadge";
+import { formatCurrency, formatEventDateTime } from "../lib/validators";
 import {
   LoaderCircle,
-  AlertTriangle,
-  ArrowLeft,
+  AlertCircle,
   Ticket,
-  Hash,
   Calendar,
-  DollarSign,
+  ArrowLeft,
+  Copy,
+  Check,
+  CreditCard,
+  ExternalLink,
 } from "lucide-react";
 
 const CustomerOrderDetailPage = () => {
   const { orderId } = useParams();
+  const toast = useToast();
+  const [copiedCode, setCopiedCode] = useState(null);
+  const [paymentClientSecret, setPaymentClientSecret] = useState(null);
+
+  useEffect(() => {
+    setCopiedCode(null);
+    setPaymentClientSecret(null);
+  }, [orderId]);
 
   const {
     data: order,
@@ -23,107 +34,227 @@ const CustomerOrderDetailPage = () => {
     isError,
     error,
   } = useQuery({
-    queryKey: ["myOrderDetails", orderId],
+    queryKey: ["orderDetail", orderId],
     queryFn: () => fetchMyOrderDetails(orderId),
-    enabled: !!orderId,
+    enabled: Boolean(orderId),
   });
+
+  const paymentIntentMutation = useMutation({
+    mutationFn: () => createPaymentIntent(orderId),
+    onSuccess: (data) => {
+      setPaymentClientSecret(data?.clientSecret || null);
+      toast.success(
+        "Stripe payment intent initialized. Complete checkout or ask an administrator to confirm test orders."
+      );
+    },
+    onError: (err) => {
+      toast.error(err.message || "Could not initialize Stripe payment.");
+    },
+  });
+
+  const handleCopyCode = async (code) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      toast.info("Ticket code copied to clipboard.");
+      window.setTimeout(() => setCopiedCode(null), 2000);
+    } catch {
+      toast.error("Unable to copy ticket code.");
+    }
+  };
 
   if (isLoading) {
     return (
-      <div className="flex justify-center py-20">
-        <LoaderCircle className="w-12 h-12 animate-spin text-indigo-600" />
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <LoaderCircle className="h-9 w-9 animate-spin text-brand-600" />
       </div>
     );
   }
 
-  if (isError) {
+  if (isError || !order) {
     return (
-      <div className="p-6 text-red-500">
-        <AlertTriangle className="inline w-5 h-5 mr-2" />
-        {error.message}
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <div role="alert" className="surface-card p-8">
+          <AlertCircle className="mx-auto h-10 w-10 text-rose-500" />
+          <h1 className="mt-4 font-display text-2xl font-bold">
+            Order unavailable
+          </h1>
+          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+            {error?.message || "We could not load this order."}
+          </p>
+          <Link to="/dashboard" className="btn-primary mt-6">
+            Back to My Tickets
+          </Link>
+        </div>
       </div>
     );
   }
 
-  if (!order) {
-    return <div className="p-6 text-center">Order not found.</div>;
-  }
+  const tickets = order.ticketPurchases || [];
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
         to="/dashboard"
-        className="inline-flex items-center gap-2 text-indigo-600 dark:text-indigo-400 hover:underline mb-6"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 transition-colors hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
       >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Dashboard
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to My Tickets
       </Link>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-700">
-        <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Order Details
-          </h1>
-          <p className="text-sm font-mono text-gray-500 dark:text-gray-400 mt-1">
-            ID: {order.orderId}
-          </p>
+      <div className="surface-card p-6 sm:p-8">
+        {/* Header */}
+        <div className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 dark:border-stone-800 sm:flex-row sm:items-start">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-display text-2xl font-extrabold text-stone-900 dark:text-stone-50 sm:text-3xl">
+                {order.eventName}
+              </h1>
+              <StatusBadge status={order.status} />
+            </div>
+            <p className="mt-2 font-mono text-xs text-stone-500 dark:text-stone-400">
+              Order ID: {order.orderId}
+            </p>
+          </div>
+          {order.eventId && (
+            <Link
+              to={`/events/${order.eventId}`}
+              className="btn-secondary shrink-0 text-xs"
+            >
+              Event Page
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          )}
         </div>
 
-        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Summary Grid */}
+        <div className="mt-6 grid grid-cols-1 gap-4 rounded-xl bg-surface-mutedLight p-4 dark:bg-surface-mutedDark sm:grid-cols-3">
           <div>
-            <h3 className="font-semibold text-lg mb-2">Event Information</h3>
-            <p className="flex items-center gap-2">
-              <Ticket className="w-4 h-4 text-gray-500" /> {order.eventName}
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+              Order Date
             </p>
-            <p className="flex items-center gap-2 mt-1">
-              <Calendar className="w-4 h-4 text-gray-500" />{" "}
-              {new Date(order.orderDate).toLocaleString()}
+            <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-stone-900 dark:text-stone-100">
+              <Calendar className="h-4 w-4 text-brand-600" aria-hidden="true" />
+              {formatEventDateTime(order.orderDate)}
             </p>
           </div>
           <div>
-            <h3 className="font-semibold text-lg mb-2">Summary</h3>
-            <p className="flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-gray-500" /> Total: $
-              {parseFloat(order.totalAmount).toFixed(2)}
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+              Total Paid
             </p>
-            <p className="flex items-center gap-2 mt-1">
-              <span className="text-gray-500">Status:</span>
-              <span className="font-medium text-green-600 dark:text-green-400">
-                {order.status}
-              </span>
+            <p className="mt-1 font-mono text-base font-bold text-stone-900 dark:text-stone-50">
+              {formatCurrency(order.totalAmount)}
             </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+              Order Status
+            </p>
+            <div className="mt-1">
+              <StatusBadge status={order.status} />
+            </div>
           </div>
         </div>
 
-        <div className="p-6 border-t border-gray-200 dark:border-gray-700">
-          <h3 className="text-xl font-semibold mb-4">Your Tickets</h3>
-          <div className="space-y-4">
-            {order.ticketPurchases.map((ticket) => (
-              <div
-                key={ticket.ticketPurchaseId}
-                className="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg border border-gray-200 dark:border-gray-600"
-              >
-                <p className="font-bold text-gray-900 dark:text-white">
-                  {ticket.ticketTypeName}
+        {/* Pending Payment Banner */}
+        {order.status === "PENDING" && Number(order.totalAmount) > 0 && (
+          <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-900/60 dark:bg-amber-950/40">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                  Payment pending
                 </p>
-                <div className="flex justify-between items-center text-sm mt-2">
-                  <p className="text-gray-600 dark:text-gray-300">
-                    Quantity: {ticket.quantity}
-                  </p>
-                  <p className="text-gray-600 dark:text-gray-300">
-                    Price: ${parseFloat(ticket.unitPriceAtPurchase).toFixed(2)}{" "}
-                    each
-                  </p>
-                </div>
-                <div className="mt-3 pt-3 border-t border-dashed border-gray-300 dark:border-gray-500">
-                  <p className="flex items-center gap-2 text-xs font-mono text-gray-500 dark:text-gray-400">
-                    <Hash className="w-3 h-3" /> {ticket.ticketCode}
-                  </p>
-                </div>
+                <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
+                  Your tickets are reserved. Initialize payment to complete your
+                  order.
+                </p>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={() => paymentIntentMutation.mutate()}
+                disabled={paymentIntentMutation.isPending}
+                className="btn-primary shrink-0 text-xs"
+              >
+                {paymentIntentMutation.isPending ? (
+                  <>
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    Initializing...
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                    Initialize Stripe Payment
+                  </>
+                )}
+              </button>
+            </div>
+            {paymentClientSecret && (
+              <p className="mt-3 break-all rounded-lg bg-white/80 p-2.5 font-mono text-xs text-stone-700 dark:bg-stone-900 dark:text-stone-300">
+                Payment Intent Ready: {paymentClientSecret.slice(0, 28)}...
+              </p>
+            )}
           </div>
-        </div>
+        )}
+
+        {/* Tickets List */}
+        <section className="mt-8">
+          <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+            Digital Passes ({tickets.length})
+          </h2>
+
+          {tickets.length === 0 ? (
+            <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
+              No ticket passes are attached to this order.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {tickets.map((ticket) => {
+                const isCopied = copiedCode === ticket.ticketCode;
+                return (
+                  <div
+                    key={ticket.ticketPurchaseId}
+                    className="flex flex-col justify-between gap-4 rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/70 sm:flex-row sm:items-center"
+                  >
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-400">
+                        <Ticket className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-stone-900 dark:text-stone-100">
+                          {ticket.ticketTypeName || "Event Pass"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-stone-600 dark:text-stone-400">
+                          Quantity: {ticket.quantity} &times;{" "}
+                          {formatCurrency(ticket.unitPriceAtPurchase)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {ticket.ticketCode && (
+                      <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 dark:border-stone-700 dark:bg-stone-800/80">
+                        <span className="font-mono text-xs text-stone-700 dark:text-stone-200">
+                          {ticket.ticketCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCode(ticket.ticketCode)}
+                          aria-label="Copy ticket code"
+                          className="rounded p-1 text-stone-500 transition-colors hover:text-stone-900 dark:hover:text-stone-100"
+                        >
+                          {isCopied ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

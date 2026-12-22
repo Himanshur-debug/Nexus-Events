@@ -1,14 +1,22 @@
-// --- File: src/pages/HostDashboardPage.jsx (NEW FILE) ---
-
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { fetchMyHostEvents } from "../lib/api";
-import { LoaderCircle, AlertTriangle, PlusCircle, Settings } from "lucide-react";
+import StatusBadge from "../components/ui/StatusBadge";
+import { formatEventDate } from "../lib/validators";
+import {
+  Plus,
+  Calendar,
+  MapPin,
+  LoaderCircle,
+  AlertCircle,
+  Settings,
+  ExternalLink,
+} from "lucide-react";
 
 const HostDashboardPage = () => {
   const {
-    data: events,
+    data: events = [],
     isLoading,
     isError,
     error,
@@ -17,92 +25,139 @@ const HostDashboardPage = () => {
     queryFn: fetchMyHostEvents,
   });
 
-  // Helper function to get styling for status badges
-  const getStatusBadgeColor = (status) => {
-    switch (status) {
-      case "UPCOMING":
-        return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400";
-      case "ACTIVE":
-        return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400";
-      case "COMPLETED":
-        return "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300";
-      case "CANCELLED":
-        return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400";
-      default:
-        return "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300";
-    }
-  };
+  const upcomingCount = events.filter(
+    (e) => e.status === "UPCOMING" || e.status === "ACTIVE"
+  ).length;
+  const cancelledCount = events.filter((e) => e.status === "CANCELLED").length;
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-          Host Dashboard
-        </h1>
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-6 dark:border-stone-800 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="font-display text-3xl font-extrabold text-stone-900 dark:text-stone-50">
+            Host Studio
+          </h1>
+          <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
+            Create events, configure ticket tiers, upload photos, and track your
+            attendees.
+          </p>
+        </div>
         <Link
           to="/host/events/create"
-          className="inline-flex items-center gap-2 bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors"
+          id="host-create-event-btn"
+          className="btn-primary self-start sm:self-auto"
         >
-          <PlusCircle className="w-5 h-5" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Create New Event
         </Link>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-700">
-        <div className="p-6">
-          <h2 className="text-xl font-semibold">My Events</h2>
+      {/* Summary Metrics */}
+      {!isLoading && !isError && events.length > 0 && (
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="surface-card p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+              Total Hosted
+            </p>
+            <p className="mt-1 font-display text-2xl font-extrabold text-stone-900 dark:text-stone-50">
+              {events.length}
+            </p>
+          </div>
+          <div className="surface-card p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+              Active &amp; Upcoming
+            </p>
+            <p className="mt-1 font-display text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
+              {upcomingCount}
+            </p>
+          </div>
+          <div className="surface-card p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+              Cancelled
+            </p>
+            <p className="mt-1 font-display text-2xl font-extrabold text-stone-600 dark:text-stone-400">
+              {cancelledCount}
+            </p>
+          </div>
         </div>
-        {isLoading && (
-          <div className="p-6 text-center">
-            <LoaderCircle className="w-8 h-8 mx-auto animate-spin text-indigo-600" />
+      )}
+
+      {/* Events List */}
+      <div className="mt-8">
+        {isLoading ? (
+          <div className="flex justify-center py-16">
+            <LoaderCircle className="h-9 w-9 animate-spin text-brand-600" />
           </div>
-        )}
-        {isError && (
-          <div className="p-6 text-red-500">
-            <AlertTriangle className="inline w-5 h-5 mr-2" />
-            {error.message}
+        ) : isError ? (
+          <div
+            role="alert"
+            className="surface-card flex items-center gap-3 border-rose-200 bg-rose-50/70 p-5 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200"
+          >
+            <AlertCircle className="h-5 w-5 shrink-0" />
+            <span>{error?.message || "Failed to load your hosted events."}</span>
           </div>
-        )}
-        {events && (
-          <ul className="divide-y divide-gray-200 dark:divide-gray-700">
-            {events.length === 0 ? (
-              <li className="p-6 text-center text-gray-500">
-                You haven't created any events yet.
-              </li>
-            ) : (
-              events.map((event) => (
-                <li
-                  key={event.eventId}
-                  className="p-4 flex justify-between items-center hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-200"
-                >
-                  <div className="flex-grow">
-                    <p className="font-semibold text-gray-900 dark:text-white">
+        ) : events.length === 0 ? (
+          <div className="surface-card flex flex-col items-center justify-center p-12 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-400">
+              <Calendar className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+              No events hosted yet
+            </h2>
+            <p className="mt-1.5 max-w-sm text-sm text-stone-600 dark:text-stone-400">
+              Publish your first event in minutes and start selling tickets
+              immediately.
+            </p>
+            <Link to="/host/events/create" className="btn-primary mt-6">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Create Event
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {events.map((event) => (
+              <div
+                key={event.eventId}
+                className="surface-card flex flex-col justify-between gap-4 p-5 transition-colors hover:border-stone-300 dark:hover:border-stone-700 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="truncate font-display text-lg font-bold text-stone-900 dark:text-stone-100">
                       {event.eventName}
-                    </p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      {event.city}, {event.state}
-                    </p>
+                    </h2>
+                    <StatusBadge status={event.status} />
                   </div>
-                  <div className="flex items-center gap-4">
-                    <span
-                      className={`px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusBadgeColor(
-                        event.status
-                      )}`}
-                    >
-                      {event.status}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600 dark:text-stone-400">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      {formatEventDate(event.eventDate)}
                     </span>
-                    <Link
-                      to={`/host/events/${event.eventId}/manage`}
-                      className="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-200 flex items-center gap-1 text-sm font-medium"
-                    >
-                      <Settings className="w-4 h-4" />
-                      Manage
-                    </Link>
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                      {event.city}, {event.state}
+                    </span>
                   </div>
-                </li>
-              ))
-            )}
-          </ul>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Link
+                    to={`/events/${event.eventId}`}
+                    className="btn-secondary py-2 text-xs"
+                  >
+                    Public View
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    to={`/host/events/${event.eventId}/manage`}
+                    className="btn-primary py-2 text-xs"
+                  >
+                    <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                    Manage
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

@@ -1,292 +1,41 @@
-// // --- File: src/pages/RegisterPage.jsx ---
-
-// import React, { useState, useEffect } from "react";
-// import { Link, useNavigate } from "react-router-dom";
-// import { useAuth } from "../contexts/AuthContext";
-// import { motion } from "framer-motion";
-// import { Ticket, AlertCircle, User, Briefcase, ArrowLeft } from "lucide-react";
-// import { useForm } from "react-hook-form"; // Import useForm
-// import { zodResolver } from "@hookform/resolvers/zod"; // Import the Zod resolver
-// import { registrationSchema } from "../lib/validators"; // Import our new schema
-
-// const bgVariants = {
-//   animate: {
-//     background: [
-//       "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-//       "linear-gradient(120deg, #8B5CF6 0%, #111827 100%)",
-//       "linear-gradient(120deg, #6D28D9 0%, #F3F4F6 100%)",
-//       "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-//     ],
-//     transition: {
-//       duration: 8,
-//       repeat: Infinity,
-//       ease: "linear",
-//     },
-//   },
-// };
-// const RegisterPage = () => {
-//   const [formData, setFormData] = useState({
-//     username: "",
-//     email: "",
-//     password: "",
-//     firstName: "",
-//     lastName: "",
-//     phoneNumber: "",
-//     role: "CUSTOMER",
-//   });
-
-//   const { register, isLoading, error, user } = useAuth();
-//   const navigate = useNavigate();
-
-//   useEffect(() => {
-//     if (user) {
-//       if (user.role === "HOST") {
-//         navigate("/host/dashboard");
-//       } else {
-//         navigate("/dashboard");
-//       }
-//     }
-//   }, [user, navigate]);
-
-//   const handleChange = (e) => {
-//     const { name, value } = e.target;
-//     setFormData((prevState) => ({ ...prevState, [name]: value }));
-//   };
-
-//   const handleRoleChange = (role) => {
-//     setFormData((prevState) => ({ ...prevState, role: role }));
-//   };
-
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-//     try {
-//       await register(formData);
-//     } catch (err) {
-//       console.error("Registration failed:", err);
-//     }
-//   };
-
-//   const inputStyles =
-//     "appearance-none relative block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700/50 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm";
-
-//   return (
-//     <motion.div
-//       initial={{ opacity: 0 }}
-//       animate={{ opacity: 1 }}
-//       transition={{ duration: 0.8 }}
-//       className="flex items-center justify-center min-h-screen bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 dark:from-gray-900 dark:via-indigo-900 dark:to-purple-900 py-12 px-4"
-//     >
-//       <Link
-//         to="/"
-//         className="absolute top-6 left-6 text-white/80 hover:text-white transition-colors flex items-center gap-2"
-//       >
-//         <ArrowLeft className="w-5 h-5" />
-//         Back to Home
-//       </Link>
-//       <motion.div
-//         initial={{ y: 20, opacity: 0 }}
-//         animate={{ y: 0, opacity: 1 }}
-//         transition={{ duration: 0.5, delay: 0.2 }}
-//         className="w-full max-w-md p-8 space-y-6 bg-white/90 dark:bg-gray-800/80 rounded-2xl shadow-2xl backdrop-blur-lg"
-//       >
-//         <div className="text-center">
-//           <Ticket className="mx-auto h-12 w-12 text-indigo-600" />
-//           <h2 className="mt-6 text-3xl font-extrabold text-gray-900 dark:text-white">
-//             Create a new account
-//           </h2>
-//           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-//             Already have an account?{" "}
-//             <Link
-//               to="/login"
-//               className="font-medium text-indigo-600 hover:text-indigo-500"
-//             >
-//               Sign in
-//             </Link>
-//           </p>
-//         </div>
-//         <form className="space-y-4" onSubmit={handleSubmit}>
-//           {error && (
-//             <div
-//               className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative"
-//               role="alert"
-//             >
-//               <AlertCircle className="w-5 h-5 inline mr-2" />
-//               <span className="block sm:inline">{error.message}</span>
-//             </div>
-//           )}
-//           <div>
-//             <label className="text-sm font-medium text-gray-900 dark:text-gray-200">
-//               I am a...
-//             </label>
-//             <div className="mt-2 grid grid-cols-2 gap-3">
-//               <button
-//                 type="button"
-//                 onClick={() => handleRoleChange("CUSTOMER")}
-//                 className={`flex flex-col items-center justify-center p-4 rounded-lg border-2 transition-colors ${
-//                   formData.role === "CUSTOMER"
-//                     ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30"
-//                     : "border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700/50"
-//                 }`}
-//               >
-//                 <User
-//                   className={`w-6 h-6 mb-2 ${
-//                     formData.role === "CUSTOMER"
-//                       ? "text-indigo-600"
-//                       : "text-gray-400"
-//                   }`}
-//                 />
-//                 <span className="font-semibold text-white">Customer</span>
-//               </button>
-//               <button
-//                 type="button"
-//                 onClick={() => handleRoleChange("HOST")}
-//                 className={`flex flex-col items-center justify-center p-4 rounded-lg border-2 transition-colors ${
-//                   formData.role === "HOST"
-//                     ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30"
-//                     : "border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700/50"
-//                 }`}
-//               >
-//                 <Briefcase
-//                   className={`w-6 h-6 mb-2 ${
-//                     formData.role === "HOST"
-//                       ? "text-indigo-600"
-//                       : "text-gray-400"
-//                   }`}
-//                 />
-//                 <span className="font-semibold text-white">Host</span>
-//               </button>
-//             </div>
-//           </div>
-
-//           <input
-//             name="username"
-//             value={formData.username}
-//             onChange={handleChange}
-//             placeholder="Username"
-//             required
-//             className={`${inputStyles} rounded-t-md`}
-//           />
-//           <input
-//             name="email"
-//             type="email"
-//             value={formData.email}
-//             onChange={handleChange}
-//             placeholder="Email"
-//             required
-//             className={inputStyles}
-//           />
-//           <input
-//             name="password"
-//             type="password"
-//             value={formData.password}
-//             onChange={handleChange}
-//             placeholder="Password"
-//             required
-//             className={inputStyles}
-//           />
-//           <input
-//             name="firstName"
-//             value={formData.firstName}
-//             onChange={handleChange}
-//             placeholder="First Name"
-//             required
-//             className={inputStyles}
-//           />
-//           <input
-//             name="lastName"
-//             value={formData.lastName}
-//             onChange={handleChange}
-//             placeholder="Last Name"
-//             required
-//             className={inputStyles}
-//           />
-//           <input
-//             name="phoneNumber"
-//             value={formData.phoneNumber}
-//             onChange={handleChange}
-//             placeholder="Phone Number"
-//             required
-//             className={`${inputStyles} rounded-b-md`}
-//           />
-
-//           <div>
-//             <button
-//               type="submit"
-//               disabled={isLoading}
-//               className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:bg-indigo-400 mt-4"
-//             >
-//               {isLoading ? "Creating Account..." : "Create Account"}
-//             </button>
-//           </div>
-//         </form>
-//       </motion.div>
-//     </motion.div>
-//   );
-// };
-
-// export default RegisterPage;
-
-// --- File: src/pages/RegisterPage.jsx ---
-
-// --- File: src/pages/RegisterPage.jsx ---
-
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../contexts/AuthContext";
-import { motion } from "framer-motion";
-// --- FIX: Corrected the import statement for lucide-react icons ---
-import { Ticket, AlertCircle, User, Briefcase, ArrowLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-
-// Define the validation schema using Zod
-const registrationSchema = z.object({
-  username: z
-    .string()
-    .min(3, { message: "Username must be at least 3 characters." }),
-  email: z.string().email({ message: "Please enter a valid email address." }),
-  password: z
-    .string()
-    .min(8, { message: "Password must be at least 8 characters long." })
-    .regex(/[0-9]/, { message: "Password must contain at least one number." })
-    .regex(/[^a-zA-Z0-9]/, {
-      message: "Password must contain at least one special character.",
-    }),
-  firstName: z.string().min(1, { message: "First name is required." }),
-  lastName: z.string().min(1, { message: "Last name is required." }),
-  phoneNumber: z.string().regex(/^\+?[0-9]{10,15}$/, {
-    message: "Please enter a valid phone number.",
-  }),
-  role: z.enum(["CUSTOMER", "HOST"]),
-});
-
-const bgVariants = {
-  animate: {
-    background: [
-      "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-      "linear-gradient(120deg, #8B5CF6 0%, #111827 100%)",
-      "linear-gradient(120deg, #6D28D9 0%, #F3F4F6 100%)",
-      "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-    ],
-    transition: {
-      duration: 8,
-      repeat: Infinity,
-      ease: "linear",
-    },
-  },
-};
+import { useAuth, getDefaultRouteForRole } from "../contexts/AuthContext";
+import { registrationSchema } from "../lib/validators";
+import {
+  User,
+  Mail,
+  Lock,
+  Phone,
+  LoaderCircle,
+  AlertCircle,
+  Building,
+  UserCheck,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Ticket,
+} from "lucide-react";
 
 const RegisterPage = () => {
-  const { register: authRegister, isLoading, error: authError } = useAuth();
+  const [showPassword, setShowPassword] = useState(false);
+  const {
+    user,
+    register: registerUser,
+    isRegistering,
+    registerError,
+    resetRegisterError,
+  } = useAuth();
   const navigate = useNavigate();
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
     setValue,
     watch,
+    formState: { errors },
   } = useForm({
     resolver: zodResolver(registrationSchema),
     defaultValues: {
@@ -296,216 +45,375 @@ const RegisterPage = () => {
 
   const selectedRole = watch("role");
 
-  const onSubmit = async (data) => {
+  useEffect(() => {
+    if (user) {
+      navigate(getDefaultRouteForRole(user.role), { replace: true });
+    }
+  }, [user, navigate]);
+
+  useEffect(() => {
+    return () => resetRegisterError();
+  }, [resetRegisterError]);
+
+  const onSubmit = async (formData) => {
     try {
-      const registeredUser = await authRegister(data);
-      if (registeredUser) {
-        if (registeredUser.role === "HOST") {
-          navigate("/host/dashboard");
-        } else {
-          navigate("/dashboard");
-        }
-      } else {
-        navigate("/");
-      }
-    } catch (err) {
-      console.error("Registration failed:", err);
+      const { user: registeredUser } = await registerUser(formData);
+      navigate(getDefaultRouteForRole(registeredUser.role), { replace: true });
+    } catch {
+      // Handled via registerError
     }
   };
 
-  const inputStyles =
-    "appearance-none relative block w-full px-3 py-2 border placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700/50 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm";
-  const errorInputStyles = "border-red-500 dark:border-red-500";
-  const errorMessageStyles = "text-red-500 text-xs mt-1 px-1";
-
   return (
-    <motion.div
-      variants={bgVariants}
-      animate="animate"
-      className="flex items-center justify-center min-h-screen py-12 px-4"
-    >
-      <Link
-        to="/"
-        className="absolute top-6 left-6 text-white/80 hover:text-white transition-colors flex items-center gap-2 z-10"
-      >
-        <ArrowLeft className="w-5 h-5" />
-        Back to Home
-      </Link>
-      <motion.div
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-        className="w-full max-w-md p-8 space-y-6 bg-white/90 dark:bg-gray-800/80 rounded-2xl shadow-2xl backdrop-blur-lg"
-      >
-        <div className="text-center">
-          <Ticket className="mx-auto h-12 w-12 text-indigo-600" />
-          <h2 className="mt-6 text-3xl font-extrabold text-gray-900 dark:text-white">
-            Create an Account
-          </h2>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+    <main className="grid min-h-screen grid-cols-1 bg-canvas-light dark:bg-canvas-dark lg:grid-cols-12">
+      {/* Editorial Left Panel */}
+      <div className="relative hidden overflow-hidden bg-stone-950 lg:sticky lg:top-0 lg:col-span-5 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:p-10">
+        <img
+          src="/images/event-fallback.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover opacity-55"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/55 to-stone-950/35"
+        />
+        <div className="relative">
+          <Link to="/" className="inline-flex items-center gap-2.5 text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
+              <Ticket className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="font-display text-xl font-extrabold tracking-tight">
+              NexusEvents
+            </span>
+          </Link>
+        </div>
+
+        <div className="relative max-w-md text-stone-100">
+          <p className="font-display text-2xl font-bold leading-snug xl:text-3xl">
+            Attend extraordinary gatherings — or host your own.
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-stone-300">
+            Join as a customer to book events effortlessly, or sign up as a host
+            to publish events, sell tickets, and manage your guest list.
+          </p>
+        </div>
+      </div>
+
+      {/* Right Registration Form */}
+      <div className="flex flex-col justify-between px-4 py-8 sm:px-8 lg:col-span-7 lg:px-14">
+        <div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 transition-colors hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to Explore
+          </Link>
+        </div>
+
+        <div className="mx-auto my-8 w-full max-w-lg">
+          <div className="mb-6">
+            <h1 className="font-display text-3xl font-extrabold text-stone-900 dark:text-stone-50">
+              Create your account
+            </h1>
+            <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+              Choose how you&apos;d like to use NexusEvents and get started in
+              under a minute.
+            </p>
+          </div>
+
+          {registerError && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{registerError.message}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+            {/* High-Contrast Role Selector */}
+            <fieldset>
+              <legend className="field-label">Account type</legend>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  id="role-customer-btn"
+                  aria-pressed={selectedRole === "CUSTOMER"}
+                  onClick={() =>
+                    setValue("role", "CUSTOMER", { shouldValidate: true })
+                  }
+                  className={`flex flex-col items-start rounded-xl border-2 p-3.5 text-left transition-all ${
+                    selectedRole === "CUSTOMER"
+                      ? "border-brand-600 bg-brand-50/70 text-stone-900 dark:border-brand-500 dark:bg-brand-950/40 dark:text-stone-50"
+                      : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-stone-700"
+                  }`}
+                >
+                  <UserCheck
+                    className={`h-5 w-5 ${
+                      selectedRole === "CUSTOMER"
+                        ? "text-brand-600 dark:text-brand-400"
+                        : "text-stone-400"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="mt-2 text-sm font-bold text-stone-900 dark:text-stone-100">
+                    Customer
+                  </span>
+                  <span className="mt-0.5 text-xs text-stone-600 dark:text-stone-400">
+                    Discover &amp; book tickets
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  id="role-host-btn"
+                  aria-pressed={selectedRole === "HOST"}
+                  onClick={() =>
+                    setValue("role", "HOST", { shouldValidate: true })
+                  }
+                  className={`flex flex-col items-start rounded-xl border-2 p-3.5 text-left transition-all ${
+                    selectedRole === "HOST"
+                      ? "border-brand-600 bg-brand-50/70 text-stone-900 dark:border-brand-500 dark:bg-brand-950/40 dark:text-stone-50"
+                      : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-stone-700"
+                  }`}
+                >
+                  <Building
+                    className={`h-5 w-5 ${
+                      selectedRole === "HOST"
+                        ? "text-brand-600 dark:text-brand-400"
+                        : "text-stone-400"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="mt-2 text-sm font-bold text-stone-900 dark:text-stone-100">
+                    Host
+                  </span>
+                  <span className="mt-0.5 text-xs text-stone-600 dark:text-stone-400">
+                    Create &amp; manage events
+                  </span>
+                </button>
+              </div>
+            </fieldset>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="reg-firstName" className="field-label">
+                  First name
+                </label>
+                <input
+                  id="reg-firstName"
+                  type="text"
+                  autoComplete="given-name"
+                  aria-invalid={Boolean(errors.firstName)}
+                  aria-describedby={
+                    errors.firstName ? "reg-firstName-error" : undefined
+                  }
+                  placeholder="Aarav"
+                  {...register("firstName")}
+                  className="field-input"
+                />
+                {errors.firstName && (
+                  <p id="reg-firstName-error" className="field-error">
+                    {errors.firstName.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="reg-lastName" className="field-label">
+                  Last name
+                </label>
+                <input
+                  id="reg-lastName"
+                  type="text"
+                  autoComplete="family-name"
+                  aria-invalid={Boolean(errors.lastName)}
+                  aria-describedby={
+                    errors.lastName ? "reg-lastName-error" : undefined
+                  }
+                  placeholder="Sharma"
+                  {...register("lastName")}
+                  className="field-input"
+                />
+                {errors.lastName && (
+                  <p id="reg-lastName-error" className="field-error">
+                    {errors.lastName.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="reg-username" className="field-label">
+                  Username
+                </label>
+                <div className="relative">
+                  <User
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="reg-username"
+                    type="text"
+                    autoComplete="username"
+                    aria-invalid={Boolean(errors.username)}
+                    aria-describedby={
+                      errors.username ? "reg-username-error" : undefined
+                    }
+                    placeholder="aarav_sharma"
+                    {...register("username")}
+                    className="field-input pl-10"
+                  />
+                </div>
+                {errors.username && (
+                  <p id="reg-username-error" className="field-error">
+                    {errors.username.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="reg-phoneNumber" className="field-label">
+                  Phone number
+                </label>
+                <div className="relative">
+                  <Phone
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="reg-phoneNumber"
+                    type="tel"
+                    autoComplete="tel"
+                    aria-invalid={Boolean(errors.phoneNumber)}
+                    aria-describedby={
+                      errors.phoneNumber ? "reg-phoneNumber-error" : undefined
+                    }
+                    placeholder="+1 555 234 5678"
+                    {...register("phoneNumber")}
+                    className="field-input pl-10"
+                  />
+                </div>
+                {errors.phoneNumber && (
+                  <p id="reg-phoneNumber-error" className="field-error">
+                    {errors.phoneNumber.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="reg-email" className="field-label">
+                Email address
+              </label>
+              <div className="relative">
+                <Mail
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                  aria-hidden="true"
+                />
+                <input
+                  id="reg-email"
+                  type="email"
+                  autoComplete="email"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "reg-email-error" : undefined}
+                  placeholder="you@example.com"
+                  {...register("email")}
+                  className="field-input pl-10"
+                />
+              </div>
+              {errors.email && (
+                <p id="reg-email-error" className="field-error">
+                  {errors.email.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="reg-password" className="field-label">
+                Password
+              </label>
+              <div className="relative">
+                <Lock
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                  aria-hidden="true"
+                />
+                <input
+                  id="reg-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={
+                    errors.password ? "reg-password-error" : "reg-password-hint"
+                  }
+                  placeholder="At least 8 characters with letters & numbers"
+                  {...register("password")}
+                  className="field-input pl-10 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {errors.password ? (
+                <p id="reg-password-error" className="field-error">
+                  {errors.password.message}
+                </p>
+              ) : (
+                <p
+                  id="reg-password-hint"
+                  className="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                >
+                  Use at least 8 characters including a letter and a number.
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              id="register-submit-btn"
+              disabled={isRegistering}
+              className="btn-primary mt-2 w-full py-3"
+            >
+              {isRegistering ? (
+                <>
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  Creating account...
+                </>
+              ) : (
+                `Create ${selectedRole === "HOST" ? "Host" : "Customer"} account`
+              )}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-stone-600 dark:text-stone-400">
             Already have an account?{" "}
             <Link
               to="/login"
-              className="font-medium text-indigo-600 hover:text-indigo-500"
+              className="font-semibold text-brand-600 hover:underline dark:text-brand-400"
             >
               Sign in
             </Link>
           </p>
         </div>
 
-        <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
-          {authError && (
-            <div className="bg-red-100 text-red-700 p-3 rounded-md flex items-center gap-2">
-              <AlertCircle className="w-5 h-5" />
-              <span>{authError.message}</span>
-            </div>
-          )}
-
-          <div>
-            <label className="text-sm font-medium text-gray-900 dark:text-gray-200">
-              I am a...
-            </label>
-            <div className="mt-2 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setValue("role", "CUSTOMER", { shouldValidate: true })
-                }
-                className={`flex flex-col items-center justify-center p-4 rounded-lg border-2 transition-colors ${
-                  selectedRole === "CUSTOMER"
-                    ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30"
-                    : "border-gray-300 dark:border-gray-600"
-                }`}
-              >
-                <User
-                  className={`w-6 h-6 mb-2 ${
-                    selectedRole === "CUSTOMER"
-                      ? "text-indigo-600"
-                      : "text-gray-400"
-                  }`}
-                />
-                <span className="font-semibold text-white">Customer</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setValue("role", "HOST", { shouldValidate: true })
-                }
-                className={`flex flex-col items-center justify-center p-4 rounded-lg border-2 transition-colors ${
-                  selectedRole === "HOST"
-                    ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30"
-                    : "border-gray-300 dark:border-gray-600"
-                }`}
-              >
-                <Briefcase
-                  className={`w-6 h-6 mb-2 ${
-                    selectedRole === "HOST"
-                      ? "text-indigo-600"
-                      : "text-gray-400"
-                  }`}
-                />
-                <span className="font-semibold text-white">Host</span>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <input
-              {...register("username")}
-              placeholder="Username"
-              className={`${inputStyles} rounded-md ${
-                errors.username
-                  ? errorInputStyles
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
-            />
-            {errors.username && (
-              <p className={errorMessageStyles}>{errors.username.message}</p>
-            )}
-          </div>
-          <div>
-            <input
-              {...register("email")}
-              type="email"
-              placeholder="Email"
-              className={`${inputStyles} rounded-md ${
-                errors.email
-                  ? errorInputStyles
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
-            />
-            {errors.email && (
-              <p className={errorMessageStyles}>{errors.email.message}</p>
-            )}
-          </div>
-          <div>
-            <input
-              {...register("password")}
-              type="password"
-              placeholder="Password"
-              className={`${inputStyles} rounded-md ${
-                errors.password
-                  ? errorInputStyles
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
-            />
-            {errors.password && (
-              <p className={errorMessageStyles}>{errors.password.message}</p>
-            )}
-          </div>
-          <div>
-            <input
-              {...register("firstName")}
-              placeholder="First Name"
-              className={`${inputStyles} rounded-md ${
-                errors.firstName
-                  ? errorInputStyles
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
-            />
-            {errors.firstName && (
-              <p className={errorMessageStyles}>{errors.firstName.message}</p>
-            )}
-          </div>
-          <div>
-            <input
-              {...register("lastName")}
-              placeholder="Last Name"
-              className={`${inputStyles} rounded-md ${
-                errors.lastName
-                  ? errorInputStyles
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
-            />
-            {errors.lastName && (
-              <p className={errorMessageStyles}>{errors.lastName.message}</p>
-            )}
-          </div>
-          <div>
-            <input
-              {...register("phoneNumber")}
-              placeholder="Phone Number"
-              className={`${inputStyles} rounded-md ${
-                errors.phoneNumber
-                  ? errorInputStyles
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
-            />
-            {errors.phoneNumber && (
-              <p className={errorMessageStyles}>{errors.phoneNumber.message}</p>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-3 text-base font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white transition disabled:bg-indigo-400 mt-4"
-          >
-            {isLoading ? "Creating Account..." : "Create Account"}
-          </button>
-        </form>
-      </motion.div>
-    </motion.div>
+        <p className="text-center text-xs text-stone-400 lg:text-left">
+          &copy; {new Date().getFullYear()} NexusEvents
+        </p>
+      </div>
+    </main>
   );
 };
 

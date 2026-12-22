@@ -1,10 +1,12 @@
 package com.nexevent.service.impl;
 
+import com.nexevent.custom_exception.ApiException;
 import com.nexevent.custom_exception.ResourceNotFoundException;
 import com.nexevent.dao.CategoryRepository;
 import com.nexevent.dao.EventRepository;
 import com.nexevent.dao.OrderRepository;
 import com.nexevent.dao.PaymentRepository;
+import com.nexevent.dao.TicketTypeRepository;
 import com.nexevent.dao.UserRepository;
 import com.nexevent.dto.AdminEventDetailDto;
 import com.nexevent.dto.AdminUserDetailDto;
@@ -15,6 +17,7 @@ import com.nexevent.entities.Category;
 import com.nexevent.entities.Event;
 import com.nexevent.entities.Order;
 import com.nexevent.entities.Payment;
+import com.nexevent.entities.TicketPurchase;
 import com.nexevent.entities.User;
 import com.nexevent.enums.EventStatus;
 import com.nexevent.enums.OrderStatus;
@@ -27,14 +30,14 @@ import com.nexevent.mapper.OrderMapper;
 import com.nexevent.mapper.UserMapper;
 import com.nexevent.service.AdminService;
 import com.nexevent.service.EmailService;
-import com.stripe.exception.ApiException;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -50,6 +53,7 @@ public class AdminServiceImpl implements AdminService {
     private final CategoryMapper categoryMapper;
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
+    private final TicketTypeRepository ticketTypeRepository;
     private final OrderMapper orderMapper;
     private final EmailService emailService;
 
@@ -72,24 +76,24 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public AdminUserDetailDto updateUserRole(UUID userId, Role newRole) {
+    public AdminUserDetailDto updateUserRole(UUID userId, Role newRole, User currentAdmin) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
+        if (currentAdmin != null && user.getUserId().equals(currentAdmin.getUserId()) && newRole != Role.ADMIN) {
+            throw new ApiException("Administrators cannot demote their own account.");
+        }
+
         user.setRole(newRole);
-
         User updatedUser = userRepository.save(user);
-
         return userMapper.toAdminUserDetailDto(updatedUser);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<AdminEventDetailDto> getAllEvents() {
-        List<Event> events = eventRepository.findAll();
-        return events.stream()
-                .map(eventMapper::toAdminEventDetailDto)
-                .collect(Collectors.toList());
+        List<Event> events = eventRepository.findAllWithHost();
+        return eventMapper.toAdminEventDetailDtoList(events);
     }
 
     @Override
@@ -98,9 +102,31 @@ public class AdminServiceImpl implements AdminService {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
+        EventStatus previousStatus = event.getStatus();
         event.setStatus(newStatus);
-
         Event updatedEvent = eventRepository.save(event);
+
+        if (newStatus == EventStatus.CANCELLED && previousStatus != EventStatus.CANCELLED) {
+            List<Order> pendingOrders = orderRepository.findByEventAndStatusWithDetails(event, OrderStatus.PENDING);
+            Map<UUID, Integer> quantitiesToRelease = new TreeMap<>();
+            for (Order pendingOrder : pendingOrders) {
+                pendingOrder.setStatus(OrderStatus.CANCELLED);
+                for (TicketPurchase purchase : pendingOrder.getTicketPurchases()) {
+                    quantitiesToRelease.merge(
+                            purchase.getTicketType().getTicketTypeId(),
+                            purchase.getQuantity(),
+                            Integer::sum);
+                }
+                orderRepository.save(pendingOrder);
+            }
+            for (Map.Entry<UUID, Integer> entry : quantitiesToRelease.entrySet()) {
+                ticketTypeRepository.findByIdForUpdate(entry.getKey()).ifPresent(ticketType -> {
+                    int updatedSold = Math.max(0, ticketType.getSoldQuantity() - entry.getValue());
+                    ticketType.setSoldQuantity(updatedSold);
+                    ticketTypeRepository.save(ticketType);
+                });
+            }
+        }
 
         return eventMapper.toAdminEventDetailDto(updatedEvent);
     }
@@ -115,7 +141,13 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public CategoryDto createCategory(CreateCategoryRequest request) {
+        String normalizedName = request.getCategoryName().trim();
+        if (categoryRepository.findByCategoryName(normalizedName).isPresent()) {
+            throw new IllegalStateException("Category '" + normalizedName + "' already exists.");
+        }
+
         Category newCategory = categoryMapper.toCategory(request);
+        newCategory.setCategoryName(normalizedName);
         Category savedCategory = categoryRepository.save(newCategory);
         return categoryMapper.toCategoryDto(savedCategory);
     }
@@ -135,28 +167,38 @@ public class AdminServiceImpl implements AdminService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<OrderDto> getAllOrders() {
+        List<Order> orders = orderRepository.findAllByOrderByOrderDateDesc();
+        return orderMapper.toOrderDtoList(orders);
+    }
+
+    @Override
     @Transactional
     public OrderDto markOrderAsPaid(UUID orderId) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + orderId));
 
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new IllegalStateException("Order is not in PENDING status.");
         }
 
-        Payment payment = new Payment();
-        payment.setOrder(order);
-        payment.setAmount(order.getTotalAmount());
-        payment.setPaymentMethod(PaymentMethod.CREDIT_CARD);
-        payment.setPaymentDate(LocalDateTime.now());
-        payment.setStatus(PaymentStatus.SUCCESS);
-        payment.setTransactionId("MANUAL_ADMIN_APPROVAL_" + UUID.randomUUID());
-        paymentRepository.save(payment);
+        if (!paymentRepository.existsByOrder(order)) {
+            Payment payment = new Payment();
+            payment.setOrder(order);
+            payment.setAmount(order.getTotalAmount());
+            payment.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
+            payment.setPaymentDate(LocalDateTime.now());
+            payment.setStatus(PaymentStatus.SUCCESS);
+            payment.setTransactionId("MANUAL_ADMIN_APPROVAL_" + UUID.randomUUID());
+            paymentRepository.save(payment);
+            order.setPayment(payment);
+        }
 
         order.setStatus(OrderStatus.COMPLETED);
         Order updatedOrder = orderRepository.save(order);
 
-        String subject = "Your NexEvent Order Confirmation (ID: " + order.getOrderId().toString() + ")";
+        String subject = "Your NexEvent Order Confirmation (ID: " + order.getOrderId() + ")";
         String text = "Hi " + order.getCustomer().getFirstName() + ",\n\n"
                 + "Your order has been confirmed by an administrator!\n\n"
                 + "Order Details:\n"
@@ -167,6 +209,5 @@ public class AdminServiceImpl implements AdminService {
         emailService.sendSimpleMessage(order.getCustomer().getEmail(), subject, text);
 
         return orderMapper.toOrderDto(updatedOrder);
-
     }
 }

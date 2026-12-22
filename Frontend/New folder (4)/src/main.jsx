@@ -1,131 +1,172 @@
-// --- File: src/main.jsx ---
-// REVISED: This router structure is cleaner and correctly separates the main layout from the auth pages.
-
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App.jsx";
-import "./index.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AuthProvider } from "./contexts/AuthContext.jsx";
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
+import { LoaderCircle } from "lucide-react";
+import "./index.css";
 
-// Import all page components
-import EventListPage from "./pages/EventListPage.jsx";
-import EventDetailPage from "./pages/EventDetailPage.jsx";
-import LoginPage from "./pages/LoginPage.jsx";
-import RegisterPage from "./pages/RegisterPage.jsx";
-import CustomerDashboardPage from "./pages/CustomerDashboardPage.jsx";
-import HostDashboardPage from "./pages/HostDashboardPage.jsx";
-import CreateEventPage from "./pages/CreateEventPage.jsx";
-import HostEventManagePage from "./pages/HostEventManagePage.jsx";
-import EditEventPage from "./pages/EditEventPage.jsx";
-import CustomerOrderDetailPage from "./pages/CustomerOrderDetailPage.jsx";
-import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
+import App from "./App.jsx";
+import { AuthProvider } from "./contexts/AuthContext.jsx";
+import { ThemeProvider } from "./contexts/ThemeContext.jsx";
+import { ToastProvider } from "./components/ui/ToastProvider.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import HostAttendeesPage from "./pages/HostAttendeesPage.jsx";
-import HostTicketManagerPage from "./pages/HostTicketManagerPage.jsx";
+import EventListPage from "./pages/EventListPage.jsx";
+import RouteErrorPage from "./pages/RouteErrorPage.jsx";
 
-const queryClient = new QueryClient();
+const EventDetailPage = lazy(() => import("./pages/EventDetailPage.jsx"));
+const LoginPage = lazy(() => import("./pages/LoginPage.jsx"));
+const RegisterPage = lazy(() => import("./pages/RegisterPage.jsx"));
+const CustomerDashboardPage = lazy(
+  () => import("./pages/CustomerDashboardPage.jsx")
+);
+const CustomerOrderDetailPage = lazy(
+  () => import("./pages/CustomerOrderDetailPage.jsx")
+);
+const HostDashboardPage = lazy(() => import("./pages/HostDashboardPage.jsx"));
+const CreateEventPage = lazy(() => import("./pages/CreateEventPage.jsx"));
+const HostEventManagePage = lazy(
+  () => import("./pages/HostEventManagePage.jsx")
+);
+const EditEventPage = lazy(() => import("./pages/EditEventPage.jsx"));
+const HostTicketManagerPage = lazy(
+  () => import("./pages/HostTicketManagerPage.jsx")
+);
+const HostAttendeesPage = lazy(() => import("./pages/HostAttendeesPage.jsx"));
+const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage.jsx"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage.jsx"));
+
+const withSuspense = (element) => (
+  <Suspense
+    fallback={
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <LoaderCircle className="h-9 w-9 animate-spin text-brand-600" />
+      </div>
+    }
+  >
+    {element}
+  </Suspense>
+);
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: (failureCount, error) => {
+        if (error?.status && [400, 401, 403, 404].includes(error.status)) {
+          return false;
+        }
+        return failureCount < 1;
+      },
+    },
+  },
+});
 
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <App />, // App is the root component with the main layout
+    element: <App />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <EventListPage /> },
-      { path: "events/:eventId", element: <EventDetailPage /> },
+      { path: "events/:eventId", element: withSuspense(<EventDetailPage />) },
       {
         path: "dashboard",
         element: (
-          <ProtectedRoute>
-            <CustomerDashboardPage />
+          <ProtectedRoute allowedRoles={["CUSTOMER"]}>
+            {withSuspense(<CustomerDashboardPage />)}
           </ProtectedRoute>
         ),
       },
       {
         path: "dashboard/orders/:orderId",
         element: (
-          <ProtectedRoute>
-            <CustomerOrderDetailPage />
+          <ProtectedRoute allowedRoles={["CUSTOMER"]}>
+            {withSuspense(<CustomerOrderDetailPage />)}
           </ProtectedRoute>
         ),
       },
       {
         path: "host/dashboard",
         element: (
-          <ProtectedRoute>
-            <HostDashboardPage />
+          <ProtectedRoute allowedRoles={["HOST"]}>
+            {withSuspense(<HostDashboardPage />)}
           </ProtectedRoute>
         ),
       },
       {
         path: "host/events/create",
         element: (
-          <ProtectedRoute>
-            <CreateEventPage />
+          <ProtectedRoute allowedRoles={["HOST"]}>
+            {withSuspense(<CreateEventPage />)}
           </ProtectedRoute>
         ),
       },
       {
         path: "host/events/:eventId/manage",
         element: (
-          <ProtectedRoute>
-            <HostEventManagePage />
+          <ProtectedRoute allowedRoles={["HOST"]}>
+            {withSuspense(<HostEventManagePage />)}
           </ProtectedRoute>
         ),
       },
       {
         path: "host/events/:eventId/edit",
         element: (
-          <ProtectedRoute>
-            <EditEventPage />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "admin/dashboard",
-        element: (
-          <ProtectedRoute>
-            <AdminDashboardPage />
+          <ProtectedRoute allowedRoles={["HOST"]}>
+            {withSuspense(<EditEventPage />)}
           </ProtectedRoute>
         ),
       },
       {
         path: "host/events/:eventId/tickets",
         element: (
-          <ProtectedRoute>
-            <HostTicketManagerPage />
+          <ProtectedRoute allowedRoles={["HOST"]}>
+            {withSuspense(<HostTicketManagerPage />)}
           </ProtectedRoute>
         ),
       },
-      // --- START: UPDATE ---
       {
         path: "host/events/:eventId/attendees",
         element: (
-          <ProtectedRoute>
-            <HostAttendeesPage />
+          <ProtectedRoute allowedRoles={["HOST"]}>
+            {withSuspense(<HostAttendeesPage />)}
           </ProtectedRoute>
         ),
       },
+      {
+        path: "admin/dashboard",
+        element: (
+          <ProtectedRoute allowedRoles={["ADMIN"]}>
+            {withSuspense(<AdminDashboardPage />)}
+          </ProtectedRoute>
+        ),
+      },
+      { path: "*", element: withSuspense(<NotFoundPage />) },
     ],
   },
-  // Standalone routes for login and register that do NOT use the main layout
   {
     path: "login",
-    element: <LoginPage />,
+    element: withSuspense(<LoginPage />),
+    errorElement: <RouteErrorPage />,
   },
   {
     path: "register",
-    element: <RegisterPage />,
+    element: withSuspense(<RegisterPage />),
+    errorElement: <RouteErrorPage />,
   },
 ]);
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   </React.StrictMode>
 );

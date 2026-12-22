@@ -11,6 +11,7 @@ import com.nexevent.dto.UpdateTicketTypeRequest;
 import com.nexevent.entities.Event;
 import com.nexevent.entities.TicketType;
 import com.nexevent.entities.User;
+import com.nexevent.enums.EventStatus;
 import com.nexevent.mapper.TicketTypeMapper;
 import com.nexevent.service.TicketTypeService;
 import lombok.RequiredArgsConstructor;
@@ -38,8 +39,11 @@ public class TicketTypeServiceImpl implements TicketTypeService {
             throw new UnauthorizedAccessException("You are not authorized to add tickets to this event.");
         }
 
-        TicketType newTicketType = ticketTypeMapper.toTicketType(request);
+        if (event.getStatus() == EventStatus.CANCELLED || event.getStatus() == EventStatus.COMPLETED) {
+            throw new ApiException("Cannot add ticket types to an event that is " + event.getStatus() + ".");
+        }
 
+        TicketType newTicketType = ticketTypeMapper.toTicketType(request);
         newTicketType.setEvent(event);
         newTicketType.setSoldQuantity(0);
         TicketType savedTicketType = ticketTypeRepository.save(newTicketType);
@@ -58,7 +62,6 @@ public class TicketTypeServiceImpl implements TicketTypeService {
         }
 
         List<TicketType> ticketTypes = ticketTypeRepository.findByEvent(event);
-
         return ticketTypeMapper.toTicketTypeDtoList(ticketTypes);
     }
 
@@ -68,25 +71,41 @@ public class TicketTypeServiceImpl implements TicketTypeService {
             User currentUser) {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
+
         if (!event.getHost().getUserId().equals(currentUser.getUserId())) {
             throw new UnauthorizedAccessException("You are not authorized to modify this event.");
         }
 
-        TicketType ticketType = ticketTypeRepository.findById(ticketTypeId)
+        if (event.getStatus() == EventStatus.CANCELLED || event.getStatus() == EventStatus.COMPLETED) {
+            throw new ApiException("Cannot update ticket types on an event that is " + event.getStatus() + ".");
+        }
+
+        TicketType ticketType = ticketTypeRepository.findByIdForUpdate(ticketTypeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket Type not found with ID: " + ticketTypeId));
 
         if (!ticketType.getEvent().getEventId().equals(eventId)) {
             throw new ApiException("Ticket type does not belong to the specified event.");
         }
 
-        if (request.getName() != null)
-            ticketType.setName(request.getName());
-        if (request.getPrice() != null)
+        if (request.getName() != null) {
+            if (request.getName().isBlank()) {
+                throw new ApiException("Ticket name cannot be blank.");
+            }
+            ticketType.setName(request.getName().trim());
+        }
+        if (request.getPrice() != null) {
             ticketType.setPrice(request.getPrice());
-        if (request.getTotalQuantity() != null)
+        }
+        if (request.getTotalQuantity() != null) {
+            if (request.getTotalQuantity() < ticketType.getSoldQuantity()) {
+                throw new ApiException("Total quantity (" + request.getTotalQuantity()
+                        + ") cannot be less than already sold quantity (" + ticketType.getSoldQuantity() + ").");
+            }
             ticketType.setTotalQuantity(request.getTotalQuantity());
-        if (request.getDescription() != null)
-            ticketType.setDescription(request.getDescription());
+        }
+        if (request.getDescription() != null) {
+            ticketType.setDescription(request.getDescription().trim());
+        }
 
         TicketType updatedTicketType = ticketTypeRepository.save(ticketType);
         return ticketTypeMapper.toTicketTypeDto(updatedTicketType);
@@ -97,11 +116,12 @@ public class TicketTypeServiceImpl implements TicketTypeService {
     public void deleteTicketType(UUID eventId, UUID ticketTypeId, User currentUser) {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
+
         if (!event.getHost().getUserId().equals(currentUser.getUserId())) {
             throw new UnauthorizedAccessException("You are not authorized to modify this event.");
         }
 
-        TicketType ticketType = ticketTypeRepository.findById(ticketTypeId)
+        TicketType ticketType = ticketTypeRepository.findByIdForUpdate(ticketTypeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket Type not found with ID: " + ticketTypeId));
 
         if (!ticketType.getEvent().getEventId().equals(eventId)) {
@@ -122,7 +142,6 @@ public class TicketTypeServiceImpl implements TicketTypeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
         List<TicketType> ticketTypes = ticketTypeRepository.findByEvent(event);
-
         return ticketTypeMapper.toTicketTypeDtoList(ticketTypes);
     }
 }

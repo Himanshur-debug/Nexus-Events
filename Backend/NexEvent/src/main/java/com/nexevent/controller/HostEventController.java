@@ -17,11 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -46,7 +43,7 @@ public class HostEventController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(createdEvent);
     }
-    
+
     @PostMapping("/{eventId}/tickets")
     @PreAuthorize("hasRole('HOST')")
     public ResponseEntity<TicketTypeDto> createTicketTypeForEvent(
@@ -91,7 +88,7 @@ public class HostEventController {
     }
 
     @PutMapping("/{eventId}/tickets/{ticketTypeId}")
-    @PreAuthorize("hasAuthority('HOST')")
+    @PreAuthorize("hasRole('HOST')")
     public ResponseEntity<TicketTypeDto> updateTicketType(
             @PathVariable UUID eventId,
             @PathVariable UUID ticketTypeId,

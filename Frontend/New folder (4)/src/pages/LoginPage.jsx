@@ -1,268 +1,220 @@
-// import React, { useState } from "react";
-// import { Link, useNavigate } from "react-router-dom";
-// import { Ticket, Mail, Lock, AlertCircle } from "lucide-react";
-// import { useAuth } from "../contexts/AuthContext";
-// import { motion } from "framer-motion";
-
-// const bgVariants = {
-//   animate: {
-//     background: [
-//       "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-//       "linear-gradient(120deg, #8B5CF6 0%, #111827 100%)",
-//       "linear-gradient(120deg, #6D28D9 0%, #F3F4F6 100%)",
-//       "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-//     ],
-//     transition: {
-//       duration: 8,
-//       repeat: Infinity,
-//       ease: "linear",
-//     },
-//   },
-// };
-// const LoginPage = () => {
-//   const [formData, setFormData] = useState({ email: "", password: "" });
-//   const { login, isLoading, error } = useAuth();
-//   const navigate = useNavigate();
-
-//   const handleChange = (e) => {
-//     const { name, value } = e.target;
-//     setFormData((prevState) => ({ ...prevState, [name]: value }));
-//   };
-
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-//     try {
-//       await login(formData);
-//       navigate("/");
-//       const loggedInUser = await login(formData);
-
-//       // 2. We check the user's role and navigate to the appropriate dashboard.
-//       if (loggedInUser) {
-//         switch (loggedInUser.role) {
-//           case "HOST":
-//             navigate("/host/dashboard");
-//             break;
-//           case "ADMIN":
-//             navigate("/admin/dashboard");
-//             break;
-//           default: // CUSTOMER and any other cases
-//             navigate("/dashboard");
-//             break;
-//         }
-//       } else {
-//         // Fallback to homepage if user data isn't available for some reason
-//         navigate("/");
-//       }
-//     } catch (err) {
-//       // Error is handled by the context
-//     }
-//   };
-
-//   return (
-//      <motion.div
-//           variants={bgVariants}
-//           animate="animate"
-//           className="flex items-center justify-center min-h-screen"
-//           style={{
-//             background: "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-//           }}
-//         >
-//     <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900">
-//       <div className="w-full max-w-md p-8 space-y-8 bg-white dark:bg-gray-800 rounded-2xl shadow-lg">
-//         <div className="text-center">
-//           <Ticket className="mx-auto h-12 w-12 text-indigo-600" />
-//           <h2 className="mt-6 text-3xl font-bold text-gray-900 dark:text-white">
-//             Welcome Back
-//           </h2>
-//           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-//             Don't have an account?{" "}
-//             <Link
-//               to="/register"
-//               className="font-medium text-indigo-600 hover:text-indigo-500"
-//             >
-//               Sign up
-//             </Link>
-//           </p>
-//         </div>
-//         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-//           {error && (
-//             <div className="bg-red-100 text-red-700 p-3 rounded-md flex items-center gap-2">
-//               <AlertCircle className="w-5 h-5" />
-//               <span>{error.message}</span>
-//             </div>
-//           )}
-//           <div className="relative">
-//             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-//             <input
-//               name="email"
-//               type="email"
-//               value={formData.email}
-//               onChange={handleChange}
-//               placeholder="Email"
-//               required
-//               className="w-full pl-10 pr-4 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600"
-//             />
-//           </div>
-//           <div className="relative">
-//             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-//             <input
-//               name="password"
-//               type="password"
-//               value={formData.password}
-//               onChange={handleChange}
-//               placeholder="Password"
-//               required
-//               className="w-full pl-10 pr-4 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600"
-//             />
-//           </div>
-//           <button
-//             type="submit"
-//             disabled={isLoading}
-//             className="w-full py-2 text-base font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white transition disabled:bg-indigo-400"
-//           >
-//             {isLoading ? "Signing In..." : "Sign In"}
-//           </button>
-//         </form>
-//       </div>
-//     </div>
-//     </motion.div>
-//   );
-// };
-
-// export default LoginPage;
-
-
-// --- File: src/pages/LoginPage.jsx ---
-
-import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Ticket, Mail, Lock, AlertCircle, ArrowLeft } from "lucide-react";
-import { useAuth } from "../contexts/AuthContext";
-import { motion } from "framer-motion";
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth, getDefaultRouteForRole } from "../contexts/AuthContext";
+import {
+  Mail,
+  Lock,
+  LoaderCircle,
+  AlertCircle,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Ticket,
+} from "lucide-react";
 
 const LoginPage = () => {
-  const [formData, setFormData] = useState({ email: "", password: "" });
-  const { login, isLoading, error, user } = useAuth();
-  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
-  const bgVariants = {
-  animate: {
-    background: [
-      "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-      "linear-gradient(120deg, #8B5CF6 0%, #111827 100%)",
-      "linear-gradient(120deg, #6D28D9 0%, #F3F4F6 100%)",
-      "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-    ],
-    transition: {
-      duration: 8,
-      repeat: Infinity,
-      ease: "linear",
-    },
-  },
-};
+  const { user, login, isLoggingIn, loginError, resetLoginError } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const fromPath = location.state?.from?.pathname;
+
+  // Redirect if already authenticated on initial mount
   useEffect(() => {
     if (user) {
-      navigate("/");
+      const target =
+        fromPath && fromPath !== "/login" && fromPath !== "/register"
+          ? fromPath
+          : getDefaultRouteForRole(user.role);
+      navigate(target, { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, fromPath, navigate]);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prevState) => ({ ...prevState, [name]: value }));
-  };
+  useEffect(() => {
+    return () => resetLoginError();
+  }, [resetLoginError]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const loggedInUser = await login(formData);
-      if (loggedInUser) {
-        switch (loggedInUser.role) {
-          case 'HOST': navigate('/host/dashboard'); break;
-          case 'ADMIN': navigate('/admin/dashboard'); break;
-          default: navigate('/dashboard'); break;
-        }
-      } else {
-        navigate('/');
-      }
-    } catch (err) {
-      console.error("Login attempt failed:", err);
+      const { user: loggedInUser } = await login({
+        email: email.trim(),
+        password,
+      });
+      const destination =
+        fromPath && fromPath !== "/login" && fromPath !== "/register"
+          ? fromPath
+          : getDefaultRouteForRole(loggedInUser.role);
+      navigate(destination, { replace: true });
+    } catch {
+      // Handled via loginError state
     }
   };
 
   return (
-     <motion.div
-          variants={bgVariants}
-          animate="animate"
-          className="flex items-center justify-center min-h-screen"
-          style={{
-            background: "linear-gradient(120deg, #6D28D9 0%, #111827 100%)",
-          }}
-        >
-      <Link to="/" className="absolute top-6 left-6 text-white/80 hover:text-white transition-colors flex items-center gap-2">
-        <ArrowLeft className="w-5 h-5" />
-        Back to Home
-      </Link>
-      <motion.div
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-        className="w-full max-w-md p-8 space-y-8 bg-white/90 dark:bg-gray-800/80 rounded-2xl shadow-2xl backdrop-blur-lg"
-      >
-        <div className="text-center">
-          <Ticket className="mx-auto h-12 w-12 text-indigo-600 mb-2" />
-          <h2 className="mt-2 text-3xl font-extrabold text-gray-900 dark:text-white">
-            Welcome Back
-          </h2>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-            Don't have an account?{" "}
-            <Link to="/register" className="font-medium text-indigo-600 hover:text-indigo-500">
-              Sign up
+    <main className="grid min-h-screen grid-cols-1 bg-canvas-light dark:bg-canvas-dark lg:grid-cols-2">
+      {/* Editorial Left Panel */}
+      <div className="relative hidden overflow-hidden bg-stone-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <img
+          src="/images/hero-stage.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover opacity-55"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/50 to-stone-950/40"
+        />
+        <div className="relative">
+          <Link to="/" className="inline-flex items-center gap-2.5 text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
+              <Ticket className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="font-display text-xl font-extrabold tracking-tight">
+              NexusEvents
+            </span>
+          </Link>
+        </div>
+
+        <div className="relative max-w-md text-stone-100">
+          <p className="font-display text-3xl font-bold leading-tight">
+            Unforgettable nights start with a single ticket.
+          </p>
+          <p className="mt-4 text-sm leading-relaxed text-stone-300">
+            Access your digital passes, manage hosted experiences, and discover
+            what is happening next in your city.
+          </p>
+        </div>
+      </div>
+
+      {/* Right Auth Form */}
+      <div className="flex flex-col justify-between px-4 py-8 sm:px-8 lg:px-14">
+        <div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 transition-colors hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to Explore
+          </Link>
+        </div>
+
+        <div className="mx-auto my-8 w-full max-w-md">
+          <div className="mb-8">
+            <h1 className="font-display text-3xl font-extrabold text-stone-900 dark:text-stone-50">
+              Welcome back
+            </h1>
+            <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+              Sign in with your email to access your tickets or host studio.
+            </p>
+          </div>
+
+          {loginError && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{loginError.message}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div>
+              <label htmlFor="login-email" className="field-label">
+                Email address
+              </label>
+              <div className="relative">
+                <Mail
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                  aria-hidden="true"
+                />
+                <input
+                  id="login-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="field-input pl-10"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="login-password" className="field-label">
+                Password
+              </label>
+              <div className="relative">
+                <Lock
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                  aria-hidden="true"
+                />
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="field-input pl-10 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              id="login-submit-btn"
+              disabled={isLoggingIn}
+              className="btn-primary w-full py-3"
+            >
+              {isLoggingIn ? (
+                <>
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                "Sign in"
+              )}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-stone-600 dark:text-stone-400">
+            Don&apos;t have an account?{" "}
+            <Link
+              to="/register"
+              className="font-semibold text-brand-600 hover:underline dark:text-brand-400"
+            >
+              Create one
             </Link>
           </p>
         </div>
-        <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
-          {error && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative flex items-center gap-2" role="alert">
-              <AlertCircle className="w-5 h-5" />
-              <span>{error.message}</span>
-            </div>
-          )}
-          <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-indigo-400" />
-            <input
-              name="email"
-              type="email"
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="Email"
-              required
-              className="appearance-none block w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-md transition"
-            />
-          </div>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-indigo-400" />
-            <input
-              name="password"
-              type="password"
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="Password"
-              required
-              className="appearance-none block w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-md transition"
-            />
-          </div>
-          <div>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3 text-base font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white transition disabled:bg-indigo-400"
-            >
-              {isLoading ? "Signing In..." : "Sign In"}
-            </button>
-          </div>
-        </form>
-      </motion.div>
-    </motion.div>
+
+        <p className="text-center text-xs text-stone-400 lg:text-left">
+          &copy; {new Date().getFullYear()} NexusEvents
+        </p>
+      </div>
+    </main>
   );
 };
 

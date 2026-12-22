@@ -1,19 +1,18 @@
-// --- File: src/pages/CreateEventPage.jsx ---
-
 import React from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
-import { createHostEvent } from "../lib/api";
-import { AlertCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createEventSchema } from "../lib/validators";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, Link } from "react-router-dom";
+import { createHostEvent } from "../lib/api";
+import { createEventSchema, toLocalDateTimePayload } from "../lib/validators";
+import { useToast } from "../components/ui/ToastProvider";
+import { LoaderCircle, AlertCircle, ArrowLeft } from "lucide-react";
 
 const CreateEventPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const toast = useToast();
 
-  // --- START: React Hook Form Setup ---
   const {
     register,
     handleSubmit,
@@ -21,305 +20,317 @@ const CreateEventPage = () => {
   } = useForm({
     resolver: zodResolver(createEventSchema),
   });
-  // --- END: React Hook Form Setup ---
 
   const mutation = useMutation({
     mutationFn: createHostEvent,
-    onSuccess: () => {
+    onSuccess: (createdEvent) => {
       queryClient.invalidateQueries({ queryKey: ["myHostEvents"] });
-      navigate("/host/dashboard");
+      queryClient.invalidateQueries({ queryKey: ["events"] });
+      toast.success("Event published! Next, add ticket types and photos.");
+      navigate(`/host/events/${createdEvent.eventId}/manage`);
     },
   });
 
-  // The onSubmit function now receives the validated data from React Hook Form
   const onSubmit = (data) => {
-    const eventData = {
+    const payload = {
       ...data,
-      eventDate: new Date(data.eventDate).toISOString(),
-      registrationEndDate: new Date(data.registrationEndDate).toISOString(),
+      eventDate: toLocalDateTimePayload(data.eventDate),
+      registrationEndDate: toLocalDateTimePayload(data.registrationEndDate),
     };
-    mutation.mutate(eventData);
+    mutation.mutate(payload);
   };
 
-  const inputStyles =
-    "block w-full rounded-md border-0 py-1.5 px-2 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700";
-  const labelStyles =
-    "block text-sm font-medium leading-6 text-gray-900 dark:text-gray-200";
-  const errorInputStyles = "ring-red-500 dark:ring-red-500";
-  const errorMessageStyles = "text-red-500 text-xs mt-1";
-
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white mb-8">
-        Create a New Event
-      </h1>
-      {/* The form now uses the handleSubmit from React Hook Form */}
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="space-y-8 bg-white dark:bg-gray-800 p-8 rounded-lg shadow-md border border-gray-200 dark:border-gray-700"
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+      <Link
+        to="/host/dashboard"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 transition-colors hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
       >
-        {/* --- Event Details Section --- */}
-        <div className="border-b border-gray-900/10 dark:border-gray-700 pb-8">
-          <h2 className="text-base font-semibold leading-7">Event Details</h2>
-          <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-6">
-            <div className="sm:col-span-4">
-              <label htmlFor="eventName" className={labelStyles}>
-                Event Name
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to Host Studio
+      </Link>
+
+      <div className="surface-card p-6 sm:p-8">
+        <div className="border-b border-stone-200/80 pb-5 dark:border-stone-800">
+          <h1 className="font-display text-2xl font-extrabold text-stone-900 dark:text-stone-50 sm:text-3xl">
+            Create a New Event
+          </h1>
+          <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
+            Provide clear venue, schedule, and contact details so attendees know
+            what to expect.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-8" noValidate>
+          {/* Section 1: Core Details */}
+          <section className="space-y-4">
+            <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+              1. Event Basics
+            </h2>
+            <div>
+              <label htmlFor="eventName" className="field-label">
+                Event name
               </label>
               <input
-                type="text"
-                {...register("eventName")}
                 id="eventName"
-                className={`${inputStyles} ${
-                  errors.eventName ? errorInputStyles : ""
-                }`}
+                type="text"
+                aria-invalid={Boolean(errors.eventName)}
+                placeholder="e.g., Sunset Acoustic Courtyard Sessions"
+                {...register("eventName")}
+                className="field-input"
               />
               {errors.eventName && (
-                <p className={errorMessageStyles}>{errors.eventName.message}</p>
+                <p className="field-error">{errors.eventName.message}</p>
               )}
             </div>
-            <div className="col-span-full">
-              <label htmlFor="description" className={labelStyles}>
+
+            <div>
+              <label htmlFor="description" className="field-label">
                 Description
               </label>
               <textarea
-                {...register("description")}
                 id="description"
-                rows={3}
-                className={`${inputStyles} ${
-                  errors.description ? errorInputStyles : ""
-                }`}
-              ></textarea>
+                rows={4}
+                aria-invalid={Boolean(errors.description)}
+                placeholder="Tell guests about the lineup, schedule, and what makes this event special..."
+                {...register("description")}
+                className="field-input"
+              />
               {errors.description && (
-                <p className={errorMessageStyles}>
-                  {errors.description.message}
-                </p>
+                <p className="field-error">{errors.description.message}</p>
               )}
             </div>
-            <div className="sm:col-span-3">
-              <label htmlFor="eventDate" className={labelStyles}>
-                Event Date & Time
-              </label>
-              <input
-                type="datetime-local"
-                {...register("eventDate")}
-                id="eventDate"
-                className={`${inputStyles} ${
-                  errors.eventDate ? errorInputStyles : ""
-                }`}
-              />
-              {errors.eventDate && (
-                <p className={errorMessageStyles}>{errors.eventDate.message}</p>
-              )}
-            </div>
-            <div className="sm:col-span-3">
-              <label htmlFor="registrationEndDate" className={labelStyles}>
-                Registration End Date
-              </label>
-              <input
-                type="datetime-local"
-                {...register("registrationEndDate")}
-                id="registrationEndDate"
-                className={`${inputStyles} ${
-                  errors.registrationEndDate ? errorInputStyles : ""
-                }`}
-              />
-              {errors.registrationEndDate && (
-                <p className={errorMessageStyles}>
-                  {errors.registrationEndDate.message}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
 
-        {/* --- Location Section --- */}
-        <div className="border-b border-gray-900/10 dark:border-gray-700 pb-8">
-          <h2 className="text-base font-semibold leading-7">Location</h2>
-          <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-6">
-            <div className="col-span-full">
-              <label htmlFor="addressLine1" className={labelStyles}>
-                Street address
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="registrationEndDate" className="field-label">
+                  Registration closes
+                </label>
+                <input
+                  id="registrationEndDate"
+                  type="datetime-local"
+                  aria-invalid={Boolean(errors.registrationEndDate)}
+                  {...register("registrationEndDate")}
+                  className="field-input"
+                />
+                {errors.registrationEndDate && (
+                  <p className="field-error">
+                    {errors.registrationEndDate.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="eventDate" className="field-label">
+                  Event date &amp; time
+                </label>
+                <input
+                  id="eventDate"
+                  type="datetime-local"
+                  aria-invalid={Boolean(errors.eventDate)}
+                  {...register("eventDate")}
+                  className="field-input"
+                />
+                {errors.eventDate && (
+                  <p className="field-error">{errors.eventDate.message}</p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Section 2: Location */}
+          <section className="space-y-4 border-t border-stone-200/80 pt-8 dark:border-stone-800">
+            <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+              2. Venue &amp; Address
+            </h2>
+            <div>
+              <label htmlFor="locationDetails" className="field-label">
+                Venue name / room details
               </label>
               <input
+                id="locationDetails"
                 type="text"
-                {...register("addressLine1")}
-                id="addressLine1"
-                className={`${inputStyles} ${
-                  errors.addressLine1 ? errorInputStyles : ""
-                }`}
+                aria-invalid={Boolean(errors.locationDetails)}
+                placeholder="e.g., Main Auditorium, Hall B"
+                {...register("locationDetails")}
+                className="field-input"
               />
-              {errors.addressLine1 && (
-                <p className={errorMessageStyles}>
-                  {errors.addressLine1.message}
-                </p>
+              {errors.locationDetails && (
+                <p className="field-error">{errors.locationDetails.message}</p>
               )}
             </div>
-            <div className="col-span-full">
-              <label htmlFor="addressLine2" className={labelStyles}>
-                Apartment, suite, etc. (optional)
-              </label>
-              <input
-                type="text"
-                {...register("addressLine2")}
-                id="addressLine2"
-                className={inputStyles}
-              />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="addressLine1" className="field-label">
+                  Street address
+                </label>
+                <input
+                  id="addressLine1"
+                  type="text"
+                  aria-invalid={Boolean(errors.addressLine1)}
+                  {...register("addressLine1")}
+                  className="field-input"
+                />
+                {errors.addressLine1 && (
+                  <p className="field-error">{errors.addressLine1.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="addressLine2" className="field-label">
+                  Apartment, suite, etc. (optional)
+                </label>
+                <input
+                  id="addressLine2"
+                  type="text"
+                  {...register("addressLine2")}
+                  className="field-input"
+                />
+              </div>
             </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="city" className={labelStyles}>
-                City
-              </label>
-              <input
-                type="text"
-                {...register("city")}
-                id="city"
-                className={`${inputStyles} ${
-                  errors.city ? errorInputStyles : ""
-                }`}
-              />
-              {errors.city && (
-                <p className={errorMessageStyles}>{errors.city.message}</p>
-              )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="city" className="field-label">
+                  City
+                </label>
+                <input
+                  id="city"
+                  type="text"
+                  aria-invalid={Boolean(errors.city)}
+                  {...register("city")}
+                  className="field-input"
+                />
+                {errors.city && (
+                  <p className="field-error">{errors.city.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="state" className="field-label">
+                  State / Province
+                </label>
+                <input
+                  id="state"
+                  type="text"
+                  aria-invalid={Boolean(errors.state)}
+                  {...register("state")}
+                  className="field-input"
+                />
+                {errors.state && (
+                  <p className="field-error">{errors.state.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="zipCode" className="field-label">
+                  ZIP / Postal code
+                </label>
+                <input
+                  id="zipCode"
+                  type="text"
+                  aria-invalid={Boolean(errors.zipCode)}
+                  {...register("zipCode")}
+                  className="field-input"
+                />
+                {errors.zipCode && (
+                  <p className="field-error">{errors.zipCode.message}</p>
+                )}
+              </div>
             </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="state" className={labelStyles}>
-                State / Province
-              </label>
-              <input
-                type="text"
-                {...register("state")}
-                id="state"
-                className={`${inputStyles} ${
-                  errors.state ? errorInputStyles : ""
-                }`}
-              />
-              {errors.state && (
-                <p className={errorMessageStyles}>{errors.state.message}</p>
-              )}
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="zipCode" className={labelStyles}>
-                ZIP / Postal code
-              </label>
-              <input
-                type="text"
-                {...register("zipCode")}
-                id="zipCode"
-                className={`${inputStyles} ${
-                  errors.zipCode ? errorInputStyles : ""
-                }`}
-              />
-              {errors.zipCode && (
-                <p className={errorMessageStyles}>{errors.zipCode.message}</p>
-              )}
-            </div>
-            <div className="col-span-full">
-              <label htmlFor="country" className={labelStyles}>
+
+            <div>
+              <label htmlFor="country" className="field-label">
                 Country
               </label>
               <input
-                type="text"
-                {...register("country")}
                 id="country"
-                className={`${inputStyles} ${
-                  errors.country ? errorInputStyles : ""
-                }`}
+                type="text"
+                aria-invalid={Boolean(errors.country)}
+                {...register("country")}
+                className="field-input"
               />
               {errors.country && (
-                <p className={errorMessageStyles}>{errors.country.message}</p>
+                <p className="field-error">{errors.country.message}</p>
               )}
             </div>
-            <div className="col-span-full">
-              <label htmlFor="locationDetails" className={labelStyles}>
-                Location Details (e.g., "Main Hall")
-              </label>
-              <input
-                type="text"
-                {...register("locationDetails")}
-                id="locationDetails"
-                className={`${inputStyles} ${
-                  errors.locationDetails ? errorInputStyles : ""
-                }`}
-              />
-              {errors.locationDetails && (
-                <p className={errorMessageStyles}>
-                  {errors.locationDetails.message}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
+          </section>
 
-        {/* --- Contact Section --- */}
-        <div>
-          <h2 className="text-base font-semibold leading-7">
-            Contact Information
-          </h2>
-          <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-6">
-            <div className="sm:col-span-3">
-              <label htmlFor="contactEmail" className={labelStyles}>
-                Contact Email
-              </label>
-              <input
-                type="email"
-                {...register("contactEmail")}
-                id="contactEmail"
-                className={`${inputStyles} ${
-                  errors.contactEmail ? errorInputStyles : ""
-                }`}
-              />
-              {errors.contactEmail && (
-                <p className={errorMessageStyles}>
-                  {errors.contactEmail.message}
-                </p>
-              )}
-            </div>
-            <div className="sm:col-span-3">
-              <label htmlFor="contactPhone" className={labelStyles}>
-                Contact Phone
-              </label>
-              <input
-                type="tel"
-                {...register("contactPhone")}
-                id="contactPhone"
-                className={`${inputStyles} ${
-                  errors.contactPhone ? errorInputStyles : ""
-                }`}
-              />
-              {errors.contactPhone && (
-                <p className={errorMessageStyles}>
-                  {errors.contactPhone.message}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
+          {/* Section 3: Contact */}
+          <section className="space-y-4 border-t border-stone-200/80 pt-8 dark:border-stone-800">
+            <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+              3. Organizer Contact
+            </h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="contactEmail" className="field-label">
+                  Contact email
+                </label>
+                <input
+                  id="contactEmail"
+                  type="email"
+                  aria-invalid={Boolean(errors.contactEmail)}
+                  placeholder="events@example.com"
+                  {...register("contactEmail")}
+                  className="field-input"
+                />
+                {errors.contactEmail && (
+                  <p className="field-error">{errors.contactEmail.message}</p>
+                )}
+              </div>
 
-        {mutation.isError && (
-          <div className="bg-red-100 text-red-700 p-4 rounded-md">
-            <AlertCircle className="inline w-5 h-5 mr-2" />
-            {mutation.error.message}
-          </div>
-        )}
+              <div>
+                <label htmlFor="contactPhone" className="field-label">
+                  Contact phone
+                </label>
+                <input
+                  id="contactPhone"
+                  type="tel"
+                  aria-invalid={Boolean(errors.contactPhone)}
+                  placeholder="+1 555 234 5678"
+                  {...register("contactPhone")}
+                  className="field-input"
+                />
+                {errors.contactPhone && (
+                  <p className="field-error">{errors.contactPhone.message}</p>
+                )}
+              </div>
+            </div>
+          </section>
 
-        <div className="mt-6 flex items-center justify-end gap-x-6 border-t border-gray-900/10 dark:border-gray-700 pt-6">
-          <button
-            type="button"
-            onClick={() => navigate("/host/dashboard")}
-            className="text-sm font-semibold leading-6 text-gray-900 dark:text-gray-200"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:bg-indigo-400"
-          >
-            {mutation.isPending ? "Creating..." : "Create Event"}
-          </button>
-        </div>
-      </form>
+          {mutation.isError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{mutation.error?.message || "Failed to create event."}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-3 border-t border-stone-200/80 pt-6 dark:border-stone-800">
+            <Link to="/host/dashboard" className="btn-secondary">
+              Cancel
+            </Link>
+            <button
+              type="submit"
+              id="create-event-submit-btn"
+              disabled={mutation.isPending}
+              className="btn-primary px-6"
+            >
+              {mutation.isPending ? (
+                <>
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  Publishing...
+                </>
+              ) : (
+                "Publish Event"
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 };

@@ -27,6 +27,6 @@ public class Category {
 	@Column(columnDefinition = "TEXT")
 	private String description;
 
-	@OneToMany(mappedBy = "category", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-	private Set<EventCategory> eventCategories;
+	@OneToMany(mappedBy = "category", cascade = {CascadeType.PERSIST, CascadeType.MERGE}, fetch = FetchType.LAZY)
+	private Set<EventCategory> eventCategories = new java.util.HashSet<>();
 }

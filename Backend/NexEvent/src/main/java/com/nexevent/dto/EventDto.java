@@ -14,7 +14,15 @@ public class EventDto {
     private String eventName;
     private String description;
     private LocalDateTime eventDate;
+    private LocalDateTime registrationEndDate;
+    private String addressLine1;
+    private String addressLine2;
     private String city;
     private String state;
+    private String zipCode;
+    private String country;
+    private String locationDetails;
+    private String contactEmail;
+    private String contactPhone;
     private EventStatus status;
 }

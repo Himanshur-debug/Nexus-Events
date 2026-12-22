@@ -31,7 +31,7 @@ public interface EventMapper {
     List<EventDto> toEventDtoList(List<Event> events);
 
     @Mapping(source = "host.userId", target = "hostId")
-    @Mapping(source = "host.username", target = "hostUsername")
+    @Mapping(source = "host.displayUsername", target = "hostUsername")
     AdminEventDetailDto toAdminEventDetailDto(Event event);
 
     List<AdminEventDetailDto> toAdminEventDetailDtoList(List<Event> events);

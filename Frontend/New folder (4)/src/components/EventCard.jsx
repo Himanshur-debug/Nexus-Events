@@ -1,83 +1,117 @@
-// --- File: src/components/EventCard.jsx ---
-
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { fetchEventImages } from "../lib/api";
-import { MapPin, ArrowRight } from "lucide-react";
+import { MapPin, ArrowUpRight, Calendar } from "lucide-react";
 
-export default function EventCard({ event }) {
-  const eventDate = new Date(event.eventDate);
-  const month = eventDate
-    .toLocaleDateString("en-US", { month: "short" })
-    .toUpperCase();
-  const day = eventDate.getDate();
+const FALLBACK_IMAGE = "/images/event-fallback.jpg";
 
-  // Fetch images for this specific event
+const EventCard = ({ event }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
   const { data: images } = useQuery({
     queryKey: ["eventImages", event.eventId],
     queryFn: () => fetchEventImages(event.eventId),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
   });
 
-  // Use the first image as the primary, or null if none exist
-  const primaryImage = images && images.length > 0 ? images[0].imageUrl : null;
+  const primaryImageUrl =
+    !imgFailed && images && images.length > 0
+      ? images[0].imageUrl
+      : FALLBACK_IMAGE;
+
+  const eventDateObj = event.eventDate ? new Date(event.eventDate) : null;
+  const isValidDate = eventDateObj && !Number.isNaN(eventDateObj.getTime());
+
+  const monthLabel = isValidDate
+    ? eventDateObj.toLocaleDateString("en-US", { month: "short" })
+    : "TBA";
+  const dayLabel = isValidDate ? eventDateObj.getDate() : "--";
+  const timeLabel = isValidDate
+    ? eventDateObj.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "";
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 group flex flex-col border border-gray-200 dark:border-gray-700">
-      <div className="relative">
-        <div className="h-56 bg-gray-200 dark:bg-gray-700">
-          {primaryImage ? (
-            <img
-              src={primaryImage}
-              alt={event.eventName}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <svg
-                className="w-12 h-12 text-gray-400 dark:text-gray-500"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={1.5}
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-12v.75m0 3v.75m0 3v.75m0 3V18m-3 .75h18A2.25 2.25 0 0021 16.5V7.5A2.25 2.25 0 0018.75 6H5.25A2.25 2.25 0 003 7.5v9A2.25 2.25 0 005.25 18.75z"
-                />
-              </svg>
-            </div>
-          )}
-        </div>
-        <div className="absolute top-4 left-4 bg-white/90 dark:bg-gray-900/80 backdrop-blur-sm px-3 py-2 rounded-xl text-center shadow-md border border-gray-200 dark:border-gray-700">
-          <p className="text-indigo-600 dark:text-indigo-400 font-bold text-xl">
-            {day}
-          </p>
-          <p className="text-gray-500 dark:text-gray-400 text-xs font-semibold tracking-wider">
-            {month}
-          </p>
-        </div>
-      </div>
-      <div className="p-5 flex-grow flex flex-col">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2 flex-grow leading-tight">
-          {event.eventName}
-        </h3>
-        <div className="flex items-center text-sm text-gray-500 dark:text-gray-400 mt-2">
-          <MapPin className="w-4 h-4 mr-2 flex-shrink-0" />
-          <span className="truncate">
-            {event.city}, {event.state}
+    <Link
+      to={`/events/${event.eventId}`}
+      className="group surface-card flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-stone-300 hover:shadow-elevated dark:hover:border-stone-700"
+    >
+      {/* Cover Image with Calendar Stamp */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-stone-200 dark:bg-stone-800">
+        <img
+          src={primaryImageUrl}
+          alt={event.eventName}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-stone-950/55 via-transparent to-transparent"
+        />
+
+        {/* Editorial Calendar Date Stamp */}
+        <div className="absolute left-3.5 top-3.5 flex min-w-[52px] flex-col items-center rounded-xl bg-white/95 px-2.5 py-1.5 text-center shadow-sm backdrop-blur-sm dark:bg-stone-900/95">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">
+            {monthLabel}
+          </span>
+          <span className="font-display text-lg font-extrabold leading-none text-stone-900 dark:text-stone-50">
+            {dayLabel}
           </span>
         </div>
-        <Link
-          to={`/events/${event.eventId}`}
-          className="mt-5 w-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-semibold py-2.5 px-4 rounded-lg group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300"
-        >
-          View Details
-          <ArrowRight className="w-4 h-4 ml-2 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
-        </Link>
+
+        {/* Status Pill if ACTIVE */}
+        {event.status === "ACTIVE" && (
+          <span className="absolute right-3.5 top-3.5 rounded-full bg-emerald-600/90 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
+            Happening Now
+          </span>
+        )}
       </div>
-    </div>
+
+      {/* Card Content */}
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-stone-400">
+          <Calendar className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+          <span>
+            {isValidDate
+              ? `${eventDateObj.toLocaleDateString("en-US", {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                })} · ${timeLabel}`
+              : "Date TBA"}
+          </span>
+        </div>
+
+        <h3 className="mt-2 line-clamp-2 font-display text-lg font-bold leading-snug text-stone-900 transition-colors group-hover:text-brand-600 dark:text-stone-100 dark:group-hover:text-brand-400">
+          {event.eventName}
+        </h3>
+
+        {event.description && (
+          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+            {event.description}
+          </p>
+        )}
+
+        <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-4 text-xs text-stone-600 dark:border-stone-800/80 dark:text-stone-400">
+          <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+            <span className="truncate">
+              {event.city}, {event.state}
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-brand-600 transition-transform group-hover:translate-x-0.5 dark:text-brand-400">
+            Details
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </div>
+      </div>
+    </Link>
   );
-}
+};
+
+export default EventCard;

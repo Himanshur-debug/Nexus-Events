@@ -1,400 +1,339 @@
-// --- src/lib/api.js ---
-const API_BASE_URL = "http://localhost:9090/api";
+// Centralized API client for NexusEvents
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:9090/api";
 
 const getAuthToken = () => localStorage.getItem("token");
 
+/**
+ * Safely parses an error response body from Spring Boot (ApiRespDto, validation field map, or plain text).
+ */
+async function extractErrorMessage(response, fallbackMessage) {
+  const contentType = response.headers.get("content-type") || "";
+  try {
+    if (contentType.includes("application/json")) {
+      const data = await response.json();
+      if (data && typeof data === "object") {
+        if (typeof data.message === "string" && data.message.trim()) {
+          return data.message;
+        }
+        if (typeof data.error === "string" && data.error.trim()) {
+          return data.error;
+        }
+        const fieldMessages = Object.entries(data)
+          .filter(([, val]) => typeof val === "string" && val.trim())
+          .map(([, val]) => val);
+        if (fieldMessages.length > 0) {
+          return fieldMessages.join(" ");
+        }
+      }
+    } else {
+      const text = await response.text();
+      if (text && text.trim() && text.length < 300) {
+        return text.trim();
+      }
+    }
+  } catch {
+    // Ignore parse failures and fall back to default error message
+  }
+  return fallbackMessage;
+}
+
+/**
+ * Performs an HTTP request against the backend API with consistent auth and error handling.
+ */
+async function apiRequest(
+  path,
+  {
+    method = "GET",
+    body,
+    requiresAuth = false,
+    isFormData = false,
+    fallbackError = "Request failed. Please try again.",
+  } = {}
+) {
+  const headers = {};
+  if (!isFormData && body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  if (requiresAuth) {
+    const token = getAuthToken();
+    if (!token) {
+      throw new Error("You must be signed in to perform this action.");
+    }
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers,
+    body:
+      body === undefined
+        ? undefined
+        : isFormData
+          ? body
+          : JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    if (response.status === 401 && requiresAuth) {
+      window.dispatchEvent(new CustomEvent("nexevent:unauthorized"));
+    }
+    const message = await extractErrorMessage(response, fallbackError);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    return response.json();
+  }
+  return response.text();
+}
+
 // --- Public API Calls ---
 
-export const fetchEvents = async () => {
-  const response = await fetch(`${API_BASE_URL}/events`);
-  if (!response.ok) {
-    throw new Error("Network response was not ok");
-  }
-  return response.json();
-};
+export const fetchEvents = () =>
+  apiRequest("/events", { fallbackError: "Unable to load events right now." });
 
-export const fetchEventById = async (eventId) => {
+export const fetchEventById = (eventId) => {
   if (!eventId) return Promise.resolve(null);
-  const response = await fetch(`${API_BASE_URL}/events/${eventId}`);
-  if (!response.ok) {
-    throw new Error(`Could not fetch event with ID ${eventId}`);
-  }
-  return response.json();
+  return apiRequest(`/events/${eventId}`, {
+    fallbackError: "Could not load event details.",
+  });
 };
 
-export const fetchTicketTypesForEvent = async (eventId) => {
-  if (!eventId) return [];
-  const response = await fetch(`${API_BASE_URL}/events/${eventId}/tickets`);
-  if (!response.ok) {
-    throw new Error("Could not fetch ticket types");
-  }
-  return response.json();
+export const fetchTicketTypesForEvent = (eventId) => {
+  if (!eventId) return Promise.resolve([]);
+  return apiRequest(`/events/${eventId}/tickets`, {
+    fallbackError: "Could not load ticket types.",
+  });
 };
 
-// --- Authenticated API Calls ---
+export const fetchEventImages = (eventId) => {
+  if (!eventId) return Promise.resolve([]);
+  return apiRequest(`/events/${eventId}/images`, {
+    fallbackError: "Could not load event images.",
+  });
+};
 
-export const registerUser = async (userData) => {
-  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+export const fetchReviewsForEvent = (eventId) => {
+  if (!eventId) return Promise.resolve([]);
+  return apiRequest(`/events/${eventId}/reviews`, {
+    fallbackError: "Could not load event reviews.",
+  });
+};
+
+// --- Authentication API Calls ---
+
+export const registerUser = (userData) =>
+  apiRequest("/auth/register", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(userData),
+    body: userData,
+    fallbackError: "Registration failed. Please check your details.",
   });
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Registration failed");
-  }
-  return response.json();
-};
 
-export const loginUser = async (credentials) => {
-  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+export const loginUser = (credentials) =>
+  apiRequest("/auth/login", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(credentials),
+    body: credentials,
+    fallbackError: "Invalid email or password.",
   });
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Login failed");
-  }
-  return response.json();
-};
 
-export const createOrder = async (orderData) => {
-  const token = getAuthToken();
-  if (!token) {
-    throw new Error("You must be logged in to create an order.");
-  }
-  const response = await fetch(`${API_BASE_URL}/orders`, {
+// --- Customer API Calls ---
+
+export const createOrder = (orderData) =>
+  apiRequest("/orders", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(orderData),
+    body: orderData,
+    requiresAuth: true,
+    fallbackError: "Failed to create order.",
   });
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to create order");
-  }
-  return response.json();
-};
 
-export const fetchMyOrders = async () => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-  const response = await fetch(`${API_BASE_URL}/orders`, {
-    headers: { Authorization: `Bearer ${token}` },
+export const fetchMyOrders = () =>
+  apiRequest("/orders", {
+    requiresAuth: true,
+    fallbackError: "Failed to load your orders.",
   });
-  if (!response.ok) {
-    throw new Error("Failed to fetch orders");
-  }
-  return response.json();
-};
 
-export const fetchMyOrderDetails = async (orderId) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-  const response = await fetch(`${API_BASE_URL}/orders/${orderId}`, {
-    headers: { Authorization: `Bearer ${token}` },
+export const fetchMyOrderDetails = (orderId) =>
+  apiRequest(`/orders/${orderId}`, {
+    requiresAuth: true,
+    fallbackError: "Failed to load order details.",
   });
-  if (!response.ok) {
-    throw new Error("Failed to fetch order details");
-  }
-  return response.json();
-};
 
-/**
- * Fetches all events created by the currently logged-in host.
- * @returns {Promise<Array>} A promise that resolves to an array of the host's event objects.
- */
-export const fetchMyHostEvents = async () => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-
-  const response = await fetch(`${API_BASE_URL}/host/events`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) throw new Error("Failed to fetch host events");
-  return response.json();
-};
-
-/**
- * Creates a new event as the currently logged-in host.
- * @param {object} eventData - The data for the new event.
- * @returns {Promise<object>} A promise that resolves to the newly created event object.
- */
-export const createHostEvent = async (eventData) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-
-  const response = await fetch(`${API_BASE_URL}/host/events`, {
+export const createPaymentIntent = (orderId) =>
+  apiRequest(`/orders/${orderId}/create-payment-intent`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(eventData),
+    requiresAuth: true,
+    fallbackError: "Unable to initialize payment.",
   });
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to create event");
-  }
-  return response.json();
-};
-
-/**
- * Fetches the details for a single event owned by the logged-in host.
- * @param {string} eventId - The UUID of the event to fetch.
- * @returns {Promise<Object>} A promise that resolves to the event object.
- */
-export const fetchHostEventById = async (eventId) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-
-  const response = await fetch(`${API_BASE_URL}/host/events/${eventId}`, {
-    headers: { Authorization: `Bearer ${token}` },
+export const createReview = ({ eventId, reviewData }) =>
+  apiRequest(`/events/${eventId}/reviews`, {
+    method: "POST",
+    body: reviewData,
+    requiresAuth: true,
+    fallbackError: "Failed to submit review.",
   });
 
-  if (!response.ok) {
-    throw new Error("Failed to fetch event details");
-  }
-  return response.json();
-};
+// --- Host API Calls ---
 
-/**
- * Updates an event owned by the currently logged-in host.
- * @param {string} eventId - The ID of the event to update.
- * @param {object} eventData - The data to update.
- * @returns {Promise<object>} A promise that resolves to the updated event object.
- */
-export const updateHostEvent = async ({ eventId, eventData }) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
+export const fetchMyHostEvents = () =>
+  apiRequest("/host/events", {
+    requiresAuth: true,
+    fallbackError: "Failed to load your hosted events.",
+  });
 
-  const response = await fetch(`${API_BASE_URL}/host/events/${eventId}`, {
+export const createHostEvent = (eventData) =>
+  apiRequest("/host/events", {
+    method: "POST",
+    body: eventData,
+    requiresAuth: true,
+    fallbackError: "Failed to create event.",
+  });
+
+export const fetchHostEventById = (eventId) =>
+  apiRequest(`/host/events/${eventId}`, {
+    requiresAuth: true,
+    fallbackError: "Failed to load event details.",
+  });
+
+export const updateHostEvent = ({ eventId, eventData }) =>
+  apiRequest(`/host/events/${eventId}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(eventData),
+    body: eventData,
+    requiresAuth: true,
+    fallbackError: "Failed to update event.",
   });
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to update event");
-  }
-  return response.json();
-};
-
-/**
- * Fetches a list of all users from the admin endpoint.
- * @returns {Promise<Array>} A promise that resolves to an array of all user objects.
- */
-export const fetchAllUsers = async () => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-
-  const response = await fetch(`${API_BASE_URL}/admin/users`, {
-    headers: { Authorization: `Bearer ${token}` },
+export const cancelHostEvent = (eventId) =>
+  apiRequest(`/host/events/${eventId}`, {
+    method: "DELETE",
+    requiresAuth: true,
+    fallbackError: "Failed to cancel event.",
   });
-  if (!response.ok) throw new Error("Failed to fetch users");
-  return response.json();
-};
 
-/**
- * Updates the role of a specific user.
- * @param {string} userId - The ID of the user to update.
- * @param {string} role - The new role to assign (e.g., 'HOST', 'CUSTOMER').
- * @returns {Promise<Object>} A promise that resolves to the updated user object.
- */
-export const updateUserRole = async ({ userId, role }) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
+export const fetchHostTicketTypes = (eventId) =>
+  apiRequest(`/host/events/${eventId}/tickets`, {
+    requiresAuth: true,
+    fallbackError: "Failed to load ticket types.",
+  });
 
-  const response = await fetch(`${API_BASE_URL}/admin/users/${userId}/role`, {
+export const createTicketType = ({ eventId, ticketData }) =>
+  apiRequest(`/host/events/${eventId}/tickets`, {
+    method: "POST",
+    body: ticketData,
+    requiresAuth: true,
+    fallbackError: "Failed to create ticket type.",
+  });
+
+export const updateTicketType = ({ eventId, ticketTypeId, ticketData }) =>
+  apiRequest(`/host/events/${eventId}/tickets/${ticketTypeId}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ role }),
+    body: ticketData,
+    requiresAuth: true,
+    fallbackError: "Failed to update ticket type.",
   });
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to update user role");
-  }
-  return response.json();
-};
+export const deleteTicketType = ({ eventId, ticketTypeId }) =>
+  apiRequest(`/host/events/${eventId}/tickets/${ticketTypeId}`, {
+    method: "DELETE",
+    requiresAuth: true,
+    fallbackError: "Failed to delete ticket type.",
+  });
 
-/**
- * Creates a new ticket type for an event.
- */
-export const createTicketType = async ({ eventId, ticketData }) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-  const response = await fetch(
-    `${API_BASE_URL}/host/events/${eventId}/tickets`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(ticketData),
-    }
-  );
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to create ticket type");
-  }
-  return response.json();
-};
+export const fetchEventAttendees = (eventId) =>
+  apiRequest(`/host/events/${eventId}/attendees`, {
+    requiresAuth: true,
+    fallbackError: "Failed to load attendees.",
+  });
 
-/**
- * Deletes a ticket type for an event.
- */
-export const deleteTicketType = async ({ eventId, ticketTypeId }) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-  const response = await fetch(
-    `${API_BASE_URL}/host/events/${eventId}/tickets/${ticketTypeId}`,
-    {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to delete ticket type");
-  }
-  return true;
-};
-
-/**
- * Fetches the list of attendees for an event owned by the host.
- */
-export const fetchEventAttendees = async (eventId) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-  const response = await fetch(
-    `${API_BASE_URL}/host/events/${eventId}/attendees`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
-  if (!response.ok) throw new Error("Failed to fetch attendees");
-  return response.json();
-};
-
-/**
- * Fetches all images for a specific event.
- * NOTE: This requires a new public endpoint on the backend.
- * @param {string} eventId - The UUID of the event.
- * @returns {Promise<Array>} A promise that resolves to an array of image objects.
- */
-export const fetchEventImages = async (eventId) => {
-  if (!eventId) return [];
-  const response = await fetch(`${API_BASE_URL}/events/${eventId}/images`);
-  if (!response.ok) {
-    throw new Error("Could not fetch event images");
-  }
-  return response.json();
-};
-
-/**
- * Uploads an image file for an event owned by the host.
- * @param {string} eventId - The ID of the event.
- * @param {File} file - The image file to upload.
- * @returns {Promise<Object>} A promise that resolves to the new event image object.
- */
-export const uploadEventImage = async ({ eventId, file }) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-
+export const uploadEventImage = ({ eventId, file }) => {
   const formData = new FormData();
   formData.append("file", file);
-
-  const response = await fetch(
-    `${API_BASE_URL}/host/events/${eventId}/images`,
-    {
-      method: "POST",
-      headers: {
-        // Note: We don't set Content-Type for multipart/form-data.
-        // The browser will set it automatically with the correct boundary.
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
-    }
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to upload image");
-  }
-  return response.json();
-};
-
-/**
- * Deletes an image for an event.
- */
-export const deleteEventImage = async ({ eventId, imageId }) => {
-  const token = getAuthToken();
-  if (!token) throw new Error("User is not authenticated");
-  const response = await fetch(
-    `${API_BASE_URL}/host/events/${eventId}/images/${imageId}`,
-    {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to delete image");
-  }
-  return true;
-};
-
-/**
- * Fetches all reviews for a specific event.
- * @param {string} eventId - The UUID of the event.
- * @returns {Promise<Array>} A promise that resolves to an array of review objects.
- */
-export const fetchReviewsForEvent = async (eventId) => {
-  if (!eventId) return [];
-  const response = await fetch(`${API_BASE_URL}/events/${eventId}/reviews`);
-  if (!response.ok) {
-    throw new Error("Could not fetch reviews");
-  }
-  return response.json();
-};
-
-/**
- * Creates a new review for an event. Requires authentication.
- * @param {string} eventId - The ID of the event being reviewed.
- * @param {object} reviewData - The review payload ({ rating, comment }).
- * @returns {Promise<object>} A promise that resolves to the newly created review object.
- */
-export const createReview = async ({ eventId, reviewData }) => {
-  const token = getAuthToken();
-  if (!token) {
-    throw new Error("You must be logged in to post a review.");
-  }
-
-  const response = await fetch(`${API_BASE_URL}/events/${eventId}/reviews`, {
+  return apiRequest(`/host/events/${eventId}/images`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(reviewData),
+    body: formData,
+    requiresAuth: true,
+    isFormData: true,
+    fallbackError: "Failed to upload image.",
+  });
+};
+
+export const deleteEventImage = ({ eventId, imageId }) =>
+  apiRequest(`/host/events/${eventId}/images/${imageId}`, {
+    method: "DELETE",
+    requiresAuth: true,
+    fallbackError: "Failed to delete image.",
   });
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.message || "Failed to post review");
-  }
-  return response.json();
-};
+// --- Admin API Calls ---
+
+export const fetchAllUsers = () =>
+  apiRequest("/admin/users", {
+    requiresAuth: true,
+    fallbackError: "Failed to load users.",
+  });
+
+export const updateUserRole = ({ userId, role }) =>
+  apiRequest(`/admin/users/${userId}/role`, {
+    method: "PUT",
+    body: { role },
+    requiresAuth: true,
+    fallbackError: "Failed to update user role.",
+  });
+
+export const fetchAdminEvents = () =>
+  apiRequest("/admin/events", {
+    requiresAuth: true,
+    fallbackError: "Failed to load platform events.",
+  });
+
+export const updateAdminEventStatus = ({ eventId, status }) =>
+  apiRequest(`/admin/events/${eventId}/status`, {
+    method: "PUT",
+    body: { status },
+    requiresAuth: true,
+    fallbackError: "Failed to update event status.",
+  });
+
+export const fetchAdminCategories = () =>
+  apiRequest("/admin/categories", {
+    requiresAuth: true,
+    fallbackError: "Failed to load categories.",
+  });
+
+export const createAdminCategory = (categoryData) =>
+  apiRequest("/admin/categories", {
+    method: "POST",
+    body: categoryData,
+    requiresAuth: true,
+    fallbackError: "Failed to create category.",
+  });
+
+export const deleteAdminCategory = (categoryId) =>
+  apiRequest(`/admin/categories/${categoryId}`, {
+    method: "DELETE",
+    requiresAuth: true,
+    fallbackError: "Failed to delete category.",
+  });
+
+export const fetchAdminOrders = () =>
+  apiRequest("/admin/orders", {
+    requiresAuth: true,
+    fallbackError: "Failed to load orders.",
+  });
+
+export const markOrderAsPaid = (orderId) =>
+  apiRequest(`/admin/orders/${orderId}/mark-as-paid`, {
+    method: "POST",
+    requiresAuth: true,
+    fallbackError: "Failed to mark order as paid.",
+  });

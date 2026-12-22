@@ -4,9 +4,10 @@ import com.nexevent.dto.AdminEventDetailDto;
 import com.nexevent.dto.AdminUserDetailDto;
 import com.nexevent.dto.CategoryDto;
 import com.nexevent.dto.CreateCategoryRequest;
+import com.nexevent.dto.OrderDto;
+import com.nexevent.entities.User;
 import com.nexevent.enums.EventStatus;
 import com.nexevent.enums.Role;
-import com.nexevent.dto.OrderDto;
 
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +18,7 @@ public interface AdminService {
 
     AdminUserDetailDto getUserById(UUID userId);
 
-    AdminUserDetailDto updateUserRole(UUID userId, Role newRole);
+    AdminUserDetailDto updateUserRole(UUID userId, Role newRole, User currentAdmin);
 
     List<AdminEventDetailDto> getAllEvents();
 
@@ -29,6 +30,7 @@ public interface AdminService {
 
     void deleteCategory(UUID categoryId);
 
-    OrderDto markOrderAsPaid(UUID orderId);
+    List<OrderDto> getAllOrders();
 
+    OrderDto markOrderAsPaid(UUID orderId);
 }

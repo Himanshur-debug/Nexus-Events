@@ -17,7 +17,8 @@ public class EmailServiceImpl implements EmailService {
     private final JavaMailSender emailSender;
     private static final Logger logger = LoggerFactory.getLogger(EmailServiceImpl.class);
 
-    private String fromEmail = "himanshu.rattancdac@gmail.com";
+    @Value("${spring.mail.from:noreply@nexevent.local}")
+    private String fromEmail;
 
     @Override
     @Async

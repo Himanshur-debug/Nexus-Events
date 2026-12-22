@@ -10,7 +10,7 @@ import java.util.List;
 @Mapper(componentModel = "spring")
 public interface ReviewMapper {
 
-    @Mapping(source = "customer.username", target = "customerUsername")
+    @Mapping(source = "customer.displayUsername", target = "customerUsername")
     ReviewDto toReviewDto(Review review);
 
     List<ReviewDto> toReviewDtoList(List<Review> reviews);

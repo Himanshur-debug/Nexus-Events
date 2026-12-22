@@ -1,20 +1,14 @@
 package com.nexevent.controller;
 
 import com.nexevent.dto.*;
-import com.nexevent.dto.CreateCategoryRequest;
-import com.nexevent.dto.UpdateEventStatusRequest;
-import com.nexevent.dto.UpdateUserRoleRequest;
+import com.nexevent.entities.User;
 import com.nexevent.service.AdminService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -30,48 +24,43 @@ public class AdminController {
 
     @GetMapping("/users")
     public ResponseEntity<List<AdminUserDetailDto>> getAllUsers() {
-        List<AdminUserDetailDto> users = adminService.getAllUsers();
-        return ResponseEntity.ok(users);
+        return ResponseEntity.ok(adminService.getAllUsers());
     }
 
     @GetMapping("/users/{userId}")
     public ResponseEntity<AdminUserDetailDto> getUserById(@PathVariable UUID userId) {
-        AdminUserDetailDto user = adminService.getUserById(userId);
-        return ResponseEntity.ok(user);
+        return ResponseEntity.ok(adminService.getUserById(userId));
     }
 
     @PutMapping("/users/{userId}/role")
     public ResponseEntity<AdminUserDetailDto> updateUserRole(
             @PathVariable UUID userId,
-            @Valid @RequestBody UpdateUserRoleRequest request) {
-        AdminUserDetailDto updatedUser = adminService.updateUserRole(userId, request.getRole());
-        return ResponseEntity.ok(updatedUser);
+            @Valid @RequestBody UpdateUserRoleRequest request,
+            Authentication authentication) {
+        User currentAdmin = (User) authentication.getPrincipal();
+        return ResponseEntity.ok(adminService.updateUserRole(userId, request.getRole(), currentAdmin));
     }
 
     @GetMapping("/events")
     public ResponseEntity<List<AdminEventDetailDto>> getAllEvents() {
-        List<AdminEventDetailDto> events = adminService.getAllEvents();
-        return ResponseEntity.ok(events);
+        return ResponseEntity.ok(adminService.getAllEvents());
     }
 
     @PutMapping("/events/{eventId}/status")
     public ResponseEntity<AdminEventDetailDto> updateEventStatus(
             @PathVariable UUID eventId,
             @Valid @RequestBody UpdateEventStatusRequest request) {
-        AdminEventDetailDto updatedEvent = adminService.updateEventStatus(eventId, request.getStatus());
-        return ResponseEntity.ok(updatedEvent);
+        return ResponseEntity.ok(adminService.updateEventStatus(eventId, request.getStatus()));
     }
 
     @GetMapping("/categories")
     public ResponseEntity<List<CategoryDto>> getAllCategories() {
-        List<CategoryDto> categories = adminService.getAllCategories();
-        return ResponseEntity.ok(categories);
+        return ResponseEntity.ok(adminService.getAllCategories());
     }
 
     @PostMapping("/categories")
     public ResponseEntity<CategoryDto> createCategory(@Valid @RequestBody CreateCategoryRequest request) {
-        CategoryDto createdCategory = adminService.createCategory(request);
-        return new ResponseEntity<>(createdCategory, HttpStatus.CREATED);
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createCategory(request));
     }
 
     @DeleteMapping("/categories/{categoryId}")
@@ -80,9 +69,13 @@ public class AdminController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/orders")
+    public ResponseEntity<List<OrderDto>> getAllOrders() {
+        return ResponseEntity.ok(adminService.getAllOrders());
+    }
+
     @PostMapping("/orders/{orderId}/mark-as-paid")
     public ResponseEntity<OrderDto> markOrderAsPaid(@PathVariable UUID orderId) {
-        OrderDto updatedOrder = adminService.markOrderAsPaid(orderId);
-        return ResponseEntity.ok(updatedOrder);
+        return ResponseEntity.ok(adminService.markOrderAsPaid(orderId));
     }
 }

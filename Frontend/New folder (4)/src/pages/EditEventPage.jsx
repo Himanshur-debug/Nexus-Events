@@ -1,269 +1,417 @@
-// --- File: src/pages/EditEventPage.jsx ---
-
-import React from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams, useNavigate, Link } from "react-router-dom";
-import { fetchHostEventById, updateHostEvent } from "../lib/api";
-import { LoaderCircle, AlertCircle, ArrowLeft } from "lucide-react";
+import React, { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { useEffect } from "react";
-
-// Define the validation schema for updating an event.
-// It's derived from the create schema but makes all fields optional.
-const updateEventSchema = z
-  .object({
-    eventName: z
-      .string()
-      .min(3, { message: "Event name must be at least 3 characters." })
-      .optional(),
-    description: z
-      .string()
-      .min(20, { message: "Description must be at least 20 characters long." })
-      .optional(),
-    eventDate: z
-      .string()
-      .refine((val) => !isNaN(Date.parse(val)), {
-        message: "A valid date is required.",
-      })
-      .optional(),
-    registrationEndDate: z
-      .string()
-      .refine((val) => !isNaN(Date.parse(val)), {
-        message: "A valid date is required.",
-      })
-      .optional(),
-    addressLine1: z
-      .string()
-      .min(1, { message: "Street address is required." })
-      .optional(),
-    addressLine2: z.string().optional(),
-    city: z.string().min(1, { message: "City is required." }).optional(),
-    state: z.string().min(1, { message: "State is required." }).optional(),
-    zipCode: z.string().min(1, { message: "ZIP code is required." }).optional(),
-    country: z.string().min(1, { message: "Country is required." }).optional(),
-    locationDetails: z
-      .string()
-      .min(1, { message: "Location details are required." })
-      .optional(),
-    contactEmail: z
-      .string()
-      .email({ message: "A valid contact email is required." })
-      .optional(),
-    contactPhone: z
-      .string()
-      .regex(/^\+?[0-9]{10,15}$/, {
-        message: "A valid phone number is required.",
-      })
-      .optional(),
-  })
-  .partial();
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useParams, Link } from "react-router-dom";
+import { fetchHostEventById, updateHostEvent } from "../lib/api";
+import {
+  updateEventSchema,
+  formatDateForInput,
+  toLocalDateTimePayload,
+} from "../lib/validators";
+import { useToast } from "../components/ui/ToastProvider";
+import { LoaderCircle, AlertCircle, ArrowLeft } from "lucide-react";
 
 const EditEventPage = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const toast = useToast();
+
+  const {
+    data: event,
+    isLoading: isLoadingEvent,
+    isError: isLoadError,
+    error: loadError,
+  } = useQuery({
+    queryKey: ["hostEvent", eventId],
+    queryFn: () => fetchHostEventById(eventId),
+    enabled: Boolean(eventId),
+  });
 
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
-    reset, // Function from react-hook-form to populate the form
   } = useForm({
     resolver: zodResolver(updateEventSchema),
   });
 
-  // 1. Fetch the current event data
-  const {
-    data: event,
-    isLoading: isLoadingEvent,
-    isError: isEventError,
-    error: eventError,
-  } = useQuery({
-    queryKey: ["hostEvent", eventId],
-    queryFn: () => fetchHostEventById(eventId),
-    enabled: !!eventId,
-  });
-
-  // 2. When the event data is successfully fetched, populate the form fields
   useEffect(() => {
     if (event) {
-      const formatDateForInput = (dateString) => {
-        if (!dateString) return "";
-        const date = new Date(dateString);
-        date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-        return date.toISOString().slice(0, 16);
-      };
-
       reset({
-        ...event,
+        eventName: event.eventName || "",
+        description: event.description || "",
         eventDate: formatDateForInput(event.eventDate),
         registrationEndDate: formatDateForInput(event.registrationEndDate),
+        addressLine1: event.addressLine1 || "",
+        addressLine2: event.addressLine2 || "",
+        city: event.city || "",
+        state: event.state || "",
+        zipCode: event.zipCode || "",
+        country: event.country || "",
+        locationDetails: event.locationDetails || "",
+        contactEmail: event.contactEmail || "",
+        contactPhone: event.contactPhone || "",
       });
     }
   }, [event, reset]);
 
-  // 3. Set up the mutation for submitting the update
   const mutation = useMutation({
     mutationFn: updateHostEvent,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["hostEvent", eventId] });
       queryClient.invalidateQueries({ queryKey: ["myHostEvents"] });
+      queryClient.invalidateQueries({ queryKey: ["events"] });
+      queryClient.invalidateQueries({ queryKey: ["hostEvent", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["event", eventId] });
+      toast.success("Event details updated.");
       navigate(`/host/events/${eventId}/manage`);
     },
   });
 
   const onSubmit = (data) => {
-    const eventData = {
-      ...data,
-      eventDate: new Date(data.eventDate).toISOString(),
-      registrationEndDate: new Date(data.registrationEndDate).toISOString(),
+    const payload = {
+      eventName: data.eventName,
+      description: data.description,
+      addressLine1: data.addressLine1,
+      addressLine2: data.addressLine2,
+      city: data.city,
+      state: data.state,
+      zipCode: data.zipCode,
+      country: data.country,
+      locationDetails: data.locationDetails,
+      contactEmail: data.contactEmail,
+      contactPhone: data.contactPhone,
     };
-    mutation.mutate({ eventId, eventData });
-  };
 
-  const inputStyles =
-    "block w-full rounded-md border-0 py-1.5 px-2 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700";
-  const labelStyles =
-    "block text-sm font-medium leading-6 text-gray-900 dark:text-gray-200";
-  const errorInputStyles = "ring-red-500 dark:ring-red-500";
-  const errorMessageStyles = "text-red-500 text-xs mt-1";
+    const formattedEventDate = toLocalDateTimePayload(data.eventDate);
+    if (formattedEventDate) {
+      payload.eventDate = formattedEventDate;
+    }
+
+    const formattedRegEndDate = toLocalDateTimePayload(data.registrationEndDate);
+    if (formattedRegEndDate) {
+      payload.registrationEndDate = formattedRegEndDate;
+    }
+
+    mutation.mutate({ eventId, eventData: payload });
+  };
 
   if (isLoadingEvent) {
     return (
-      <div className="flex justify-center py-20">
-        <LoaderCircle className="w-12 h-12 animate-spin text-indigo-600" />
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <LoaderCircle className="h-9 w-9 animate-spin text-brand-600" />
       </div>
     );
   }
 
-  if (isEventError) {
+  if (isLoadError || !event) {
     return (
-      <div className="p-6 text-red-500">
-        <AlertCircle className="inline w-5 h-5 mr-2" />
-        {eventError.message}
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <div role="alert" className="surface-card p-8">
+          <AlertCircle className="mx-auto h-10 w-10 text-rose-500" />
+          <h1 className="mt-4 font-display text-2xl font-bold">
+            Unable to load event
+          </h1>
+          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+            {loadError?.message || "Event not found."}
+          </p>
+          <Link to="/host/dashboard" className="btn-primary mt-6">
+            Back to Host Studio
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
         to={`/host/events/${eventId}/manage`}
-        className="inline-flex items-center gap-2 text-indigo-600 dark:text-indigo-400 hover:underline mb-6"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 transition-colors hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
       >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Management
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to Manage Event
       </Link>
-      <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white mb-8">
-        Edit Event
-      </h1>
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="space-y-8 bg-white dark:bg-gray-800 p-8 rounded-lg shadow-md"
-      >
-        {/* --- Event Details Section --- */}
-        <div className="border-b border-gray-900/10 dark:border-gray-700 pb-8">
-          <h2 className="text-base font-semibold leading-7">Event Details</h2>
-          <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-6">
-            <div className="sm:col-span-4">
-              <label htmlFor="eventName" className={labelStyles}>
-                Event Name
+
+      <div className="surface-card p-6 sm:p-8">
+        <div className="border-b border-stone-200/80 pb-5 dark:border-stone-800">
+          <h1 className="font-display text-2xl font-extrabold text-stone-900 dark:text-stone-50 sm:text-3xl">
+            Edit Event Details
+          </h1>
+          <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
+            Update details for{" "}
+            <span className="font-semibold text-stone-900 dark:text-stone-100">
+              {event.eventName}
+            </span>
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-8" noValidate>
+          {/* Section 1: Core Details */}
+          <section className="space-y-4">
+            <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+              1. Event Basics
+            </h2>
+            <div>
+              <label htmlFor="edit-eventName" className="field-label">
+                Event name
               </label>
               <input
+                id="edit-eventName"
                 type="text"
+                aria-invalid={Boolean(errors.eventName)}
                 {...register("eventName")}
-                id="eventName"
-                className={`${inputStyles} ${
-                  errors.eventName ? errorInputStyles : ""
-                }`}
+                className="field-input"
               />
               {errors.eventName && (
-                <p className={errorMessageStyles}>{errors.eventName.message}</p>
+                <p className="field-error">{errors.eventName.message}</p>
               )}
             </div>
-            <div className="col-span-full">
-              <label htmlFor="description" className={labelStyles}>
+
+            <div>
+              <label htmlFor="edit-description" className="field-label">
                 Description
               </label>
               <textarea
+                id="edit-description"
+                rows={4}
+                aria-invalid={Boolean(errors.description)}
                 {...register("description")}
-                id="description"
-                rows={3}
-                className={`${inputStyles} ${
-                  errors.description ? errorInputStyles : ""
-                }`}
-              ></textarea>
+                className="field-input"
+              />
               {errors.description && (
-                <p className={errorMessageStyles}>
-                  {errors.description.message}
-                </p>
+                <p className="field-error">{errors.description.message}</p>
               )}
             </div>
-            <div className="sm:col-span-3">
-              <label htmlFor="eventDate" className={labelStyles}>
-                Event Date & Time
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="edit-registrationEndDate" className="field-label">
+                  Registration closes
+                </label>
+                <input
+                  id="edit-registrationEndDate"
+                  type="datetime-local"
+                  aria-invalid={Boolean(errors.registrationEndDate)}
+                  {...register("registrationEndDate")}
+                  className="field-input"
+                />
+                {errors.registrationEndDate && (
+                  <p className="field-error">
+                    {errors.registrationEndDate.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="edit-eventDate" className="field-label">
+                  Event date &amp; time
+                </label>
+                <input
+                  id="edit-eventDate"
+                  type="datetime-local"
+                  aria-invalid={Boolean(errors.eventDate)}
+                  {...register("eventDate")}
+                  className="field-input"
+                />
+                {errors.eventDate && (
+                  <p className="field-error">{errors.eventDate.message}</p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Section 2: Venue & Address */}
+          <section className="space-y-4 border-t border-stone-200/80 pt-8 dark:border-stone-800">
+            <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+              2. Venue &amp; Address
+            </h2>
+            <div>
+              <label htmlFor="edit-locationDetails" className="field-label">
+                Venue name / room details
               </label>
               <input
-                type="datetime-local"
-                {...register("eventDate")}
-                id="eventDate"
-                className={`${inputStyles} ${
-                  errors.eventDate ? errorInputStyles : ""
-                }`}
+                id="edit-locationDetails"
+                type="text"
+                aria-invalid={Boolean(errors.locationDetails)}
+                {...register("locationDetails")}
+                className="field-input"
               />
-              {errors.eventDate && (
-                <p className={errorMessageStyles}>{errors.eventDate.message}</p>
+              {errors.locationDetails && (
+                <p className="field-error">{errors.locationDetails.message}</p>
               )}
             </div>
-            <div className="sm:col-span-3">
-              <label htmlFor="registrationEndDate" className={labelStyles}>
-                Registration End Date
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="edit-addressLine1" className="field-label">
+                  Street address
+                </label>
+                <input
+                  id="edit-addressLine1"
+                  type="text"
+                  aria-invalid={Boolean(errors.addressLine1)}
+                  {...register("addressLine1")}
+                  className="field-input"
+                />
+                {errors.addressLine1 && (
+                  <p className="field-error">{errors.addressLine1.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="edit-addressLine2" className="field-label">
+                  Apartment, suite, etc. (optional)
+                </label>
+                <input
+                  id="edit-addressLine2"
+                  type="text"
+                  {...register("addressLine2")}
+                  className="field-input"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="edit-city" className="field-label">
+                  City
+                </label>
+                <input
+                  id="edit-city"
+                  type="text"
+                  aria-invalid={Boolean(errors.city)}
+                  {...register("city")}
+                  className="field-input"
+                />
+                {errors.city && (
+                  <p className="field-error">{errors.city.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="edit-state" className="field-label">
+                  State / Province
+                </label>
+                <input
+                  id="edit-state"
+                  type="text"
+                  aria-invalid={Boolean(errors.state)}
+                  {...register("state")}
+                  className="field-input"
+                />
+                {errors.state && (
+                  <p className="field-error">{errors.state.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="edit-zipCode" className="field-label">
+                  ZIP / Postal code
+                </label>
+                <input
+                  id="edit-zipCode"
+                  type="text"
+                  aria-invalid={Boolean(errors.zipCode)}
+                  {...register("zipCode")}
+                  className="field-input"
+                />
+                {errors.zipCode && (
+                  <p className="field-error">{errors.zipCode.message}</p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="edit-country" className="field-label">
+                Country
               </label>
               <input
-                type="datetime-local"
-                {...register("registrationEndDate")}
-                id="registrationEndDate"
-                className={`${inputStyles} ${
-                  errors.registrationEndDate ? errorInputStyles : ""
-                }`}
+                id="edit-country"
+                type="text"
+                aria-invalid={Boolean(errors.country)}
+                {...register("country")}
+                className="field-input"
               />
-              {errors.registrationEndDate && (
-                <p className={errorMessageStyles}>
-                  {errors.registrationEndDate.message}
-                </p>
+              {errors.country && (
+                <p className="field-error">{errors.country.message}</p>
               )}
             </div>
+          </section>
+
+          {/* Section 3: Contact */}
+          <section className="space-y-4 border-t border-stone-200/80 pt-8 dark:border-stone-800">
+            <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+              3. Organizer Contact
+            </h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="edit-contactEmail" className="field-label">
+                  Contact email
+                </label>
+                <input
+                  id="edit-contactEmail"
+                  type="email"
+                  aria-invalid={Boolean(errors.contactEmail)}
+                  {...register("contactEmail")}
+                  className="field-input"
+                />
+                {errors.contactEmail && (
+                  <p className="field-error">{errors.contactEmail.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="edit-contactPhone" className="field-label">
+                  Contact phone
+                </label>
+                <input
+                  id="edit-contactPhone"
+                  type="tel"
+                  aria-invalid={Boolean(errors.contactPhone)}
+                  {...register("contactPhone")}
+                  className="field-input"
+                />
+                {errors.contactPhone && (
+                  <p className="field-error">{errors.contactPhone.message}</p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {mutation.isError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{mutation.error?.message || "Failed to update event."}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-3 border-t border-stone-200/80 pt-6 dark:border-stone-800">
+            <Link to={`/host/events/${eventId}/manage`} className="btn-secondary">
+              Cancel
+            </Link>
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="btn-primary px-6"
+            >
+              {mutation.isPending ? (
+                <>
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Save Changes"
+              )}
+            </button>
           </div>
-        </div>
-
-        {/* --- Location & Contact Sections would go here, following the same pattern --- */}
-
-        {mutation.isError && (
-          <div className="bg-red-100 text-red-700 p-4 rounded-md">
-            <AlertCircle className="inline w-5 h-5 mr-2" />
-            {mutation.error.message}
-          </div>
-        )}
-
-        <div className="mt-6 flex items-center justify-end gap-x-6">
-          <button
-            type="button"
-            onClick={() => navigate(`/host/events/${eventId}/manage`)}
-            className="text-sm font-semibold leading-6"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:bg-indigo-400"
-          >
-            {mutation.isPending ? "Saving..." : "Save Changes"}
-          </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 };

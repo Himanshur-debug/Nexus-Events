@@ -80,14 +80,14 @@ public class Event {
     private User host;
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<EventCategory> eventCategories;
+    private Set<EventCategory> eventCategories = new java.util.HashSet<>();
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<TicketType> ticketTypes;
+    private Set<TicketType> ticketTypes = new java.util.HashSet<>();
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<Review> reviews;
+    private Set<Review> reviews = new java.util.HashSet<>();
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<EventImage> images;
+    private Set<EventImage> images = new java.util.HashSet<>();
 }
